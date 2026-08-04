@@ -26,8 +26,8 @@
   ///
   /// If the code compiles cleanly, no `diagnostics` closure is required.
   ///
-  /// The modules of the package under test are automatically importable, so the tool can
-  /// snapshot the diagnostics your own library produces:
+  /// The modules of the package under test are automatically importable, and its macro plugins
+  /// automatically loaded, so the tool can snapshot the diagnostics your own library produces:
   ///
   /// ```swift
   /// assertCompilation {

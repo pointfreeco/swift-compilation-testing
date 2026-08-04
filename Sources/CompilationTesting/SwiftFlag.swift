@@ -103,6 +103,21 @@
       Self(arguments: ["-F", url.path])
     }
 
+    /// Loads a macro implementation from a compiler plugin executable, _i.e._
+    /// `-load-plugin-executable <path>#<module>`.
+    ///
+    /// Plugin executables in the current test's build directory are automatically loaded, so
+    /// that code compiled by `assertCompilation` can use macros from the package under test and
+    /// its dependencies.
+    ///
+    /// - Parameters:
+    ///   - url: The path to a macro plugin executable, as built by SwiftPM for a `.macro`
+    ///     target.
+    ///   - module: The name of the macro implementation module the executable provides.
+    public static func loadPluginExecutable(_ url: URL, module: String) -> Self {
+      Self(arguments: ["-load-plugin-executable", "\(url.path)#\(module)"])
+    }
+
     /// Escalates all warnings to errors, _i.e._ `-warnings-as-errors`.
     public static let warningsAsErrors = Self(arguments: ["-warnings-as-errors"])
 

@@ -210,6 +210,42 @@
         }
       #endif
 
+      @Test func thirdPartyMacroDiagnostic() {
+        assertCompilation {
+          """
+          import DebugSnapshots
+
+          final class FeatureModel {
+            var count = 0
+            @LogChanges
+            func increment() { count += 1 }
+          }
+          """
+        } diagnostics: {
+          """
+            @LogChanges
+            ˄
+            ╰─ error: '@LogChanges' requires the enclosing type to apply '@DebugSnapshot' (from macro 'LogChanges')
+            ╰─ note: Apply '@DebugSnapshot' to 'FeatureModel'
+          """
+        }
+      }
+
+      @Test func thirdPartyMacroCleanExpansion() {
+        assertCompilation {
+          """
+          import DebugSnapshots
+
+          @DebugSnapshot
+          final class FeatureModel {
+            var count = 0
+            @LogChanges
+            func increment() { count += 1 }
+          }
+          """
+        }
+      }
+
       @Test func mixedTypedAndStringFlags() {
         assertCompilation(flags: [.languageMode(.v6), "-warnings-as-errors"]) {
           """

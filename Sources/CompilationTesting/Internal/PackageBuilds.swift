@@ -50,6 +50,20 @@
     if contents.contains(where: { $0.hasSuffix(".framework") }) {
       flags.append(.frameworkPath(directory))
     }
+    for item in contents.sorted() {
+      let url = directory.appendingPathComponent(item)
+      guard url.pathExtension.isEmpty || url.pathExtension == "exe"
+      else { continue }
+      var isDirectory: ObjCBool = false
+      guard
+        fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory),
+        !isDirectory.boolValue,
+        fileManager.isExecutableFile(atPath: url.path)
+      else { continue }
+      flags.append(
+        .loadPluginExecutable(url, module: url.deletingPathExtension().lastPathComponent)
+      )
+    }
     return flags
   }
 
