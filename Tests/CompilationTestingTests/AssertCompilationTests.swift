@@ -210,38 +210,54 @@
         }
       #endif
 
-      @Test func thirdPartyMacroDiagnostic() {
+      @Test func macroDiagnostic() {
         assertCompilation {
           """
-          import DebugSnapshots
+          import TestMacros
 
-          final class FeatureModel {
-            var count = 0
-            @LogChanges
-            func increment() { count += 1 }
-          }
+          @Constant
+          var count = 0
           """
         } diagnostics: {
           """
-            @LogChanges
-            ˄
-            ╰─ error: '@LogChanges' requires the enclosing type to apply '@DebugSnapshot' (from macro 'LogChanges')
-            ╰─ note: Apply '@DebugSnapshot' to 'FeatureModel'
+          var count = 0
+          ˄
+          ╰─ error: '@Constant' can only be applied to 'let' declarations (from macro 'Constant')
           """
         }
       }
 
-      @Test func thirdPartyMacroCleanExpansion() {
+      @Test func macroCleanExpansion() {
         assertCompilation {
           """
-          import DebugSnapshots
+          import TestMacros
 
-          @DebugSnapshot
-          final class FeatureModel {
-            var count = 0
-            @LogChanges
-            func increment() { count += 1 }
+          @Constant let count = 0
+          """
+        }
+      }
+
+      // NB: '@DeriveEquatable' applies '@EquatableCheck(Type.self)' to each stored property, so
+      //     the diagnostic comes from an attribute that exists only in macro-generated code, yet
+      //     is reported at the property in the original source.
+      @Test func childMacroDiagnostic() {
+        assertCompilation {
+          """
+          import TestMacros
+
+          struct NonEquatable {}
+
+          @DeriveEquatable
+          struct User {
+            var name: String
+            var avatar: NonEquatable
           }
+          """
+        } diagnostics: {
+          """
+            var avatar: NonEquatable
+            ˄
+            ╰─ warning: 'NonEquatable' does not conform to 'Equatable' (from macro 'EquatableCheck')
           """
         }
       }

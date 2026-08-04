@@ -1,5 +1,6 @@
 // swift-tools-version: 6.0
 
+import CompilerPluginSupport
 import PackageDescription
 
 let package = Package(
@@ -17,8 +18,8 @@ let package = Package(
     )
   ],
   dependencies: [
-    .package(url: "https://github.com/pointfreeco/swift-debug-snapshots", from: "0.4.0"),
     .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", from: "1.19.0"),
+    .package(url: "https://github.com/swiftlang/swift-syntax", "509.0.0"..<"605.0.0"),
   ],
   targets: [
     .target(
@@ -31,8 +32,21 @@ let package = Package(
       name: "CompilationTestingTests",
       dependencies: [
         "CompilationTesting",
-        .product(name: "DebugSnapshots", package: "swift-debug-snapshots"),
+        "TestMacros",
       ]
+    ),
+    .target(
+      name: "TestMacros",
+      dependencies: ["TestMacrosPlugin"],
+      path: "Tests/TestMacros"
+    ),
+    .macro(
+      name: "TestMacrosPlugin",
+      dependencies: [
+        .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+        .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
+      ],
+      path: "Tests/TestMacrosPlugin"
     ),
   ]
 )

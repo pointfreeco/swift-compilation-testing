@@ -1,5 +1,5 @@
 {
-  "originHash" : "b64e09bd11df5e7c335d4977dddc00256b02093e98ed7e1d6fe205a4e97a204c",
+  "originHash" : "d5e311ab1b0c6e135a7c6b129e4c6c43adecf3d829913901ad890cb8849263fd",
   "pins" : [
     {
       "identity" : "swift-custom-dump",
@@ -8,15 +8,6 @@
       "state" : {
         "revision" : "a8cd6c976f335ed361dcecddb0dc39ebda51bc3e",
         "version" : "1.6.1"
-      }
-    },
-    {
-      "identity" : "swift-debug-snapshots",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/pointfreeco/swift-debug-snapshots",
-      "state" : {
-        "revision" : "cb00c8a9d7edb55a089c49220116c3c9e2cd7904",
-        "version" : "0.4.0"
       }
     },
     {

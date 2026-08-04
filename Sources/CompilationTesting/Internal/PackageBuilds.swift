@@ -103,7 +103,7 @@
         description: """
           Could not derive a 'swift build' invocation from the compiler \
           '\(compiler.executable.path)'. Targets can only be built with compilers whose \
-          executable is 'swiftly', 'xcrun', 'swift', or 'swiftc'.
+          executable is 'swift', 'swiftc', 'swiftly', or 'xcrun'.
           """
       )
     }
