@@ -59,6 +59,18 @@ test source, at the call site:
 If the code compiles cleanly, no `diagnostics` closure is written, and the assertion simply
 passes.
 
+Modules can be imported automatically without repeating imports in every source snippet:
+
+```swift
+await assertCompilation(imports: ["MyLibrary"]) {
+  """
+  useDeprecatedSymbol()
+  """
+}
+```
+
+Automatic imports are prepended to the compiled source and included in diagnostic snapshots.
+
 To compile a `main.swift` file with top-level executable statements, pass the `.main` mode:
 
 ```swift
@@ -131,10 +143,17 @@ on:
 
 ## Scoping configuration
 
-Compilation mode and flags can be applied to an entire suite using the `.compilation` trait:
+Compilation mode, imports, and flags can be applied to an entire suite using the `.compilation`
+trait:
 
 ```swift
-@Suite(.compilation(mode: .main, flags: [.languageMode(.v6)]))
+@Suite(
+  .compilation(
+    mode: .main,
+    imports: ["MyLibrary"],
+    flags: [.languageMode(.v6)]
+  )
+)
 struct FeatureTests {
   // ...
 }
@@ -145,7 +164,11 @@ Or to any scope—including XCTest's `invokeTest`—using `withCompilationTestin
 ```swift
 class FeatureTests: XCTestCase {
   override func invokeTest() {
-    withCompilationTesting(mode: .main, flags: [.languageMode(.v6)]) {
+    withCompilationTesting(
+      mode: .main,
+      imports: ["MyLibrary"],
+      flags: [.languageMode(.v6)]
+    ) {
       super.invokeTest()
     }
   }
@@ -153,9 +176,9 @@ class FeatureTests: XCTestCase {
 ```
 
 Compilation mode defaults to `.library`. An explicitly supplied mode overrides the ambient mode;
-otherwise it is inherited. Flags accumulate: ambient flags come first, and flags passed to
-`assertCompilation` itself come last. Because the compiler treats the last occurrence of most
-options as authoritative, more specific flags win.
+otherwise it is inherited. Imports and flags accumulate: ambient values come first, and values
+passed to `assertCompilation` itself come last. Because the compiler treats the last occurrence
+of most options as authoritative, more specific flags win.
 
 ## Installation
 

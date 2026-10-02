@@ -158,6 +158,29 @@
         }
       }
 
+      @Test func `automatic imports accumulate`() async {
+        await withCompilationTesting(imports: ["Foundation"]) {
+          await assertCompilation(imports: ["TestMacros"]) {
+            """
+            func use(_: URL?) {}
+            @Constant
+            var count = 0
+            """
+          } diagnostics: {
+            """
+            import Foundation
+            import TestMacros
+
+            func use(_: URL?) {}
+            @Constant
+            var count = 0
+            ˄
+            ╰─ error: '@Constant' can only be applied to 'let' declarations (from macro 'Constant')
+            """
+          }
+        }
+      }
+
       @Test func `errors emitted by macros`() async {
         await assertCompilation {
           """
@@ -389,6 +412,15 @@
           """
           var count = 0
           count += 1
+          """
+        }
+      }
+
+      @Test(.compilation(imports: ["Foundation"]))
+      func `test trait adds imports`() async {
+        await assertCompilation {
+          """
+          func use(_: URL?) {}
           """
         }
       }

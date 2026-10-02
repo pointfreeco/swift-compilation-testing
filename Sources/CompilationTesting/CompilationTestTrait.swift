@@ -4,6 +4,7 @@ import Testing
 public struct _CompilationTestTrait: SuiteTrait, TestTrait {
   public let isRecursive = true
   let flags: [SwiftFlag]
+  let imports: [String]
   let mode: CompilationMode?
 }
 
@@ -13,26 +14,33 @@ extension Trait where Self == _CompilationTestTrait {
   /// For example, to compile every assertion in a suite with a particular language mode:
   ///
   /// ```swift
-  /// @Suite(.compilation(mode: .main, flags: [.languageMode(.v6)]))
+  /// @Suite(
+  ///   .compilation(
+  ///     mode: .main,
+  ///     imports: ["MyLibrary"],
+  ///     flags: [.languageMode(.v6)]
+  ///   )
+  /// )
   /// struct FeatureTests {
   ///   // ...
   /// }
   /// ```
   ///
   /// Compilation mode inherits from an outer scope when omitted, and otherwise overrides it. The
-  /// root default is ``CompilationMode/library``. Flags accumulate: flags passed here are
-  /// appended after any already in scope, and flags passed to `assertCompilation` itself are
-  /// appended after that. Because the compiler treats the last occurrence of most options as
-  /// authoritative, more specific flags win.
+  /// root default is ``CompilationMode/library``. Imports and flags accumulate, with values passed
+  /// directly to `assertCompilation` added last. Because the compiler treats the last occurrence
+  /// of most options as authoritative, more specific flags win.
   ///
   /// - Parameters:
   ///   - mode: The compilation mode to use, or `nil` to inherit the mode already in scope.
+  ///   - imports: Module names to import, appended after any imports already in scope.
   ///   - flags: Flags to pass to the Swift compiler, appended after any flags already in scope.
   public static func compilation(
     mode: CompilationMode? = nil,
+    imports: [String] = [],
     flags: [SwiftFlag] = []
   ) -> Self {
-    _CompilationTestTrait(flags: flags, mode: mode)
+    _CompilationTestTrait(flags: flags, imports: imports, mode: mode)
   }
 }
 
@@ -42,7 +50,7 @@ extension _CompilationTestTrait: TestScoping {
     testCase: Test.Case?,
     performing function: () async throws -> Void
   ) async throws {
-    try await withCompilationTesting(mode: mode, flags: flags) {
+    try await withCompilationTesting(mode: mode, imports: imports, flags: flags) {
       try await function()
     }
   }

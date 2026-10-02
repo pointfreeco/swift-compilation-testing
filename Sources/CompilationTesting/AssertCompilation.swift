@@ -55,12 +55,13 @@
   /// ```
   ///
   /// Flags can also be applied to entire scopes using the
-  /// ``Testing/Trait/compilation(mode:flags:)`` trait or the `withCompilationTesting` function.
-  /// Flags passed here are appended after any ambient flags.
+  /// ``Testing/Trait/compilation(mode:imports:flags:)`` trait or the `withCompilationTesting`
+  /// function. Imports and flags passed here are appended after any ambient values.
   ///
   /// - Parameters:
   ///   - mode: The compilation mode to use, or `nil` to inherit the ambient mode. The root default
   ///     is ``CompilationMode/library``.
+  ///   - imports: Additional module names to import. Appended after any ambient imports.
   ///   - flags: Additional flags to pass to the Swift compiler, _e.g._
   ///     `[.languageMode(.v6)]`, `[.strictConcurrency(.complete)]`, etc. Appended after any
   ///     ambient flags.
@@ -77,6 +78,7 @@
   ///   - column: The column on which failure occurred.
   public func assertCompilation(
     mode: CompilationMode? = nil,
+    imports: [String] = [],
     flags: [SwiftFlag] = [],
     message: @autoclosure () -> String = "",
     record: SnapshotTestingConfiguration.Record? = nil,
@@ -88,7 +90,12 @@
     line: UInt = #line,
     column: UInt = #column
   ) async {
-    let source = code()
+    let code = code()
+    let imports = CompilationTesting.config.imports + imports
+    let source =
+      imports.isEmpty
+      ? code
+      : imports.map { "import \($0)" }.joined(separator: "\n") + "\n\n" + code
     let actual: String?
     do {
       let diagnostics = try await compile(
