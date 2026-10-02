@@ -24,8 +24,8 @@ your test file:
 ```swift
 import DiagnosticsSnapshots
 
-@Test func conversion() {
-  assertCompilation {
+@Test func conversion() async {
+  await assertCompilation {
     """
     let x = 1
     let y = x + "!"
@@ -38,8 +38,8 @@ When this test first runs, the compiler's diagnostics are automatically rendered
 test source, at the call site:
 
 ```swift
-@Test func conversion() {
-  assertCompilation {
+@Test func conversion() async {
+  await assertCompilation {
     """
     let x = 1
     let y = x + "!"
@@ -60,12 +60,15 @@ passes.
 
 ## Compiler flags
 
+Assertions use `SWIFT_EXEC` when it is present in the test process's environment, and otherwise
+resolve `swiftc` from `PATH`.
+
 Flags can be passed to the compiler to test language modes, upcoming features, strict
 concurrency, and more, with a vocabulary mirroring SwiftPM's `SwiftSetting`:
 
 ```swift
-@Test func mutableStatic() {
-  assertCompilation(flags: [.languageMode(.v6)]) {
+@Test func mutableStatic() async {
+  await assertCompilation(flags: [.languageMode(.v6)]) {
     """
     class Counter {}
     enum Sharing { static var counter = Counter() }
@@ -86,7 +89,7 @@ concurrency, and more, with a vocabulary mirroring SwiftPM's `SwiftSetting`:
 Untyped flags can be passed alongside typed ones as string literals:
 
 ```swift
-assertCompilation(flags: [.languageMode(.v6), "-warnings-as-errors"]) {
+await assertCompilation(flags: [.languageMode(.v6), "-warnings-as-errors"]) {
   // …
 }
 ```
@@ -98,8 +101,8 @@ diagnostics your own library produces—deprecations, unavailability, macro diag
 on:
 
 ```swift
-@Test func deprecation() {
-  assertCompilation {
+@Test func deprecation() async {
+  await assertCompilation {
     """
     import MyLibrary
     useDeprecatedSymbol()
@@ -114,59 +117,9 @@ on:
 }
 ```
 
-## Pinning toolchains
-
-By default the code is compiled with the toolchain's default compiler (`xcrun swiftc` on Apple
-platforms, `swiftc` from the path elsewhere), but any compiler can be described, including
-[swiftly](https://www.swift.org/swiftly)-managed toolchains, so a diagnostic can be tested
-against the exact compiler versions that produce it:
-
-```swift
-@Test func mutexEscape() {
-  assertCompilation(
-    compiler: .swiftly("main-snapshot-2026-06-24"),
-    flags: [.languageMode(.v6)]
-  ) {
-    """
-    import Synchronization
-    final class NS { var value = 0 }
-    let shared = Mutex(NS())
-    nonisolated func escape() -> NS {
-      shared.withLock { $0 }
-    }
-    """
-  } diagnostics: {
-    """
-      shared.withLock { $0 }
-                        ˄
-                        ╰─ warning: 'inout sending' parameter '$0' cannot be returned; this will be an error in a future Swift language mode [#RegionIsolation]
-                        ╰─ note: returning 'inout sending' parameter '$0' risks concurrent access as caller assumes '$0' and result can be sent to different isolation domains
-    """
-  }
-}
-```
-
-Binary Swift modules can only be read by the exact compiler version that produced them, so a
-test that pins a compiler _and_ imports a module of the package under test must rebuild that
-module with the pinned toolchain, via `building:`:
-
-```swift
-assertCompilation(
-  compiler: .swiftly("main-snapshot-2026-06-24"),
-  building: ["MyLibrary"]
-) {
-  """
-  import MyLibrary
-  useDeprecatedSymbol()
-  """
-}
-```
-
-Builds are incremental and cached per toolchain in `.build/diagnostics-snapshots`.
-
 ## Scoping configuration
 
-A compiler and flags can be applied to an entire suite using the `.compilation` trait:
+Flags can be applied to an entire suite using the `.compilation` trait:
 
 ```swift
 @Suite(.compilation(flags: [.languageMode(.v6)]))
@@ -180,16 +133,16 @@ Or to any scope—including XCTest's `invokeTest`—using `withCompilationTestin
 ```swift
 class FeatureTests: XCTestCase {
   override func invokeTest() {
-    withCompilationTesting(compiler: .swiftly("6.2.0"), flags: [.languageMode(.v6)]) {
+    withCompilationTesting(flags: [.languageMode(.v6)]) {
       super.invokeTest()
     }
   }
 }
 ```
 
-A compiler passed in a narrower scope overrides the ambient compiler, while flags accumulate:
-ambient flags come first, and flags passed to `assertCompilation` itself come last. Because the
-compiler treats the last occurrence of most options as authoritative, more specific flags win.
+Flags accumulate: ambient flags come first, and flags passed to `assertCompilation` itself come
+last. Because the compiler treats the last occurrence of most options as authoritative, more
+specific flags win.
 
 ## Installation
 

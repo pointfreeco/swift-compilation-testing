@@ -40,7 +40,7 @@ public struct EquatableCheckFailMacro: PeerMacro {
     context.diagnose(
       Diagnostic(
         node: Syntax(declaration),
-        message: MacroExpansionWarningMessage(
+        message: MacroExpansionErrorMessage(
           "'\(type ?? "Type")' does not conform to 'Equatable'"
         )
       )

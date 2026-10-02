@@ -2,6 +2,7 @@
   import Foundation
   import InlineSnapshotTesting
   @_spi(Internals) import SnapshotTesting
+  import Subprocess
 
   /// Asserts that a given piece of Swift source code emits certain diagnostics when compiled.
   ///
@@ -9,7 +10,7 @@
   /// inline into the test file as a snapshot:
   ///
   /// ```swift
-  /// assertCompilation {
+  /// await assertCompilation {
   ///   """
   ///   let x = 1
   ///   let y = x + "!"
@@ -30,7 +31,7 @@
   /// automatically loaded, so the tool can snapshot the diagnostics your own library produces:
   ///
   /// ```swift
-  /// assertCompilation {
+  /// await assertCompilation {
   ///   """
   ///   import MyLibrary
   ///   useDeprecatedSymbol()
@@ -38,13 +39,11 @@
   /// }
   /// ```
   ///
-  /// By default the code is compiled with the toolchain's default compiler (`xcrun swiftc` on
-  /// Apple platforms, `swiftc` from the path elsewhere), but this is customizable, as are the
-  /// flags passed to the compiler:
+  /// The code is compiled with the `swiftc` available to the test process. Flags passed to the
+  /// compiler are customizable:
   ///
   /// ```swift
-  /// assertCompilation(
-  ///   compiler: .swiftly("6.2.0"),
+  /// await assertCompilation(
   ///   flags: [.languageMode(.v5), .warningsAsErrors]
   /// ) {
   ///   """
@@ -53,24 +52,14 @@
   /// }
   /// ```
   ///
-  /// Both the compiler and flags can also be applied to entire scopes using the
-  /// ``Testing/Trait/compilation(compiler:flags:building:)`` trait or the
-  /// `withCompilationTesting` function. A compiler passed here overrides any ambient compiler,
-  /// while flags passed here are appended after any ambient flags.
+  /// Flags can also be applied to entire scopes using the
+  /// ``Testing/Trait/compilation(flags:)`` trait or the `withCompilationTesting` function. Flags
+  /// passed here are appended after any ambient flags.
   ///
   /// - Parameters:
-  ///   - compiler: The Swift compiler to invoke. Defaults to any ambient compiler, or
-  ///     ``SwiftCompiler/default``.
   ///   - flags: Additional flags to pass to the Swift compiler, _e.g._
   ///     `[.languageMode(.v6)]`, `[.strictConcurrency(.complete)]`, etc. Appended after any
   ///     ambient flags.
-  ///   - targets: Targets of the package under test to build with the given compiler's
-  ///     toolchain, making their modules importable, _e.g._ `["MyLibrary"]`. Binary Swift
-  ///     modules can only be read by the exact compiler version that produced them, so a test
-  ///     that pins a `compiler` and imports a module of the package under test must rebuild that
-  ///     module with the pinned toolchain. Builds are incremental and cached per toolchain in
-  ///     '.build/diagnostics-snapshots'. When omitted, the modules already built for the running
-  ///     test are importable instead, which is compatible with the default compiler only.
   ///   - message: An optional description of the assertion, for inclusion in test results.
   ///   - record: Whether or not to record a new reference.
   ///   - code: The Swift source code to compile.
@@ -83,9 +72,7 @@
   ///   - line: The line number on which failure occurred.
   ///   - column: The column on which failure occurred.
   public func assertCompilation(
-    compiler: SwiftCompiler? = nil,
     flags: [SwiftFlag] = [],
-    building targets: [String]? = nil,
     message: @autoclosure () -> String = "",
     record: SnapshotTestingConfiguration.Record? = nil,
     of code: () -> String,
@@ -95,20 +82,13 @@
     function: StaticString = #function,
     line: UInt = #line,
     column: UInt = #column
-  ) {
+  ) async {
     let source = code()
-    let configuration = CompilationTestingConfiguration.current
-    let compiler = compiler ?? configuration?.compiler ?? .default
-    let targets = (configuration?.building ?? []) + (targets ?? [])
     let actual: String?
     do {
-      let searchFlags =
-        targets.isEmpty
-        ? testModuleSearchFlags
-        : try buildPackage(targets: targets, compiler: compiler, testFilePath: filePath)
-      let flags = (searchFlags + (configuration?.flags ?? []) + flags)
+      let flags = (testModuleSearchFlags + CompilationTesting.flags + flags)
         .flatMap(\.arguments)
-      let diagnostics = try compile(source, compiler: compiler, flags: flags)
+      let diagnostics = try await compile(source, flags: flags)
       actual = diagnostics.isEmpty ? nil : render(diagnostics: diagnostics, in: source)
     } catch {
       recordIssue(
@@ -149,11 +129,14 @@
     var message: String
   }
 
+  private struct CompilerError: Error, CustomStringConvertible {
+    var description: String
+  }
+
   private func compile(
     _ source: String,
-    compiler: SwiftCompiler,
     flags: [String]
-  ) throws -> [CompilerDiagnostic] {
+  ) async throws -> [CompilerDiagnostic] {
     let temporaryDirectory = URL(fileURLWithPath: NSTemporaryDirectory())
       .appendingPathComponent("swift-diagnostics-snapshots")
       .appendingPathComponent(UUID().uuidString)
@@ -165,34 +148,32 @@
     let sourceURL = temporaryDirectory.appendingPathComponent("main.swift")
     try source.write(to: sourceURL, atomically: true, encoding: .utf8)
 
-    let process = Process()
-    process.executableURL = compiler.executable
     // NB: Flags the library depends on come after the caller's so that they always win.
     //
     // NB: '-emit-sil' (rather than '-typecheck') runs the compiler's mandatory SIL passes, which
     //     produce diagnostics type checking alone does not: region isolation ('sending'), definite
     //     initialization, noncopyable consume checking, etc. The SIL output itself is discarded.
-    process.arguments =
-      compiler.arguments
-      + (compiler.sdk.map { ["-sdk", $0.path] } ?? [])
-      + flags
-      + [
+    let arguments =
+      flags + [
         "-emit-sil",
         "-o", temporaryDirectory.appendingPathComponent("main.sil").path,
         "-diagnostic-style", "llvm",
         sourceURL.path,
       ]
-    if let environment = environment(for: compiler) {
-      process.environment = environment
-    }
-    process.currentDirectoryURL = temporaryDirectory
-    let standardError = Pipe()
-    process.standardOutput = Pipe()
-    process.standardError = standardError
-    try process.run()
-    let outputData = standardError.fileHandleForReading.readDataToEndOfFile()
-    process.waitUntilExit()
-    let output = String(decoding: outputData, as: UTF8.self)
+
+    let executable =
+      ProcessInfo.processInfo.environment["SWIFT_EXEC"]
+      .map { Subprocess.Executable.path(.init($0)) }
+      ?? .name("swiftc")
+
+    let result = try await Subprocess.run(
+      executable,
+      arguments: Arguments(arguments),
+      workingDirectory: .init(temporaryDirectory.path),
+      output: .discarded,
+      error: .string(limit: .max)
+    )
+    let output = result.standardError
 
     var diagnostics: [CompilerDiagnostic] = []
     for outputLine in output.split(separator: "\n", omittingEmptySubsequences: true) {
@@ -217,12 +198,11 @@
         )
       )
     }
-    guard !diagnostics.isEmpty || process.terminationStatus == 0
+    guard !diagnostics.isEmpty || result.terminationStatus.isSuccess
     else {
       throw CompilerError(
         description: """
-          '\(compiler.executable.lastPathComponent)' exited with code \
-          \(process.terminationStatus): …
+          'swiftc' terminated with status \(result.terminationStatus): …
 
           \(output)
           """
@@ -230,74 +210,6 @@
     }
     return diagnostics
   }
-
-  /// The environment for a compiler process, deriving 'DEVELOPER_DIR' when the compiler pins an
-  /// SDK that lives inside an Xcode installation, and 'SDKROOT' when nothing pins an SDK at all.
-  private func environment(for compiler: SwiftCompiler) -> [String: String]? {
-    guard compiler.environment == nil
-    else { return compiler.environment }
-    if let sdk = compiler.sdk {
-      guard let developerDirectory = developerDirectory(forSDK: sdk)
-      else { return nil }
-      var environment = ProcessInfo.processInfo.environment
-      environment["DEVELOPER_DIR"] = developerDirectory
-      return environment
-    }
-    #if os(macOS)
-      if let sdkRoot = defaultSDKRoot {
-        var environment = ProcessInfo.processInfo.environment
-        environment["SDKROOT"] = sdkRoot
-        return environment
-      }
-    #endif
-    return nil
-  }
-
-  #if os(macOS)
-    /// The macOS SDK matching the running test host, used to pin 'SDKROOT' when the compiler
-    /// does not pin an SDK of its own.
-    ///
-    /// Without this, swiftc falls back to its own SDK resolution, which on machines with
-    /// multiple toolchains (or a stale CommandLineTools installation) can disagree with the SDK
-    /// the running tests were built against, breaking imports of the package under test's
-    /// modules. The test host's 'DYLD_FRAMEWORK_PATH' reveals the Xcode installation it actually
-    /// runs against, and is preferred over an inherited 'SDKROOT', which the test runner can set
-    /// to an SDK other than the one it built with.
-    private let defaultSDKRoot: String? = {
-      let environment = ProcessInfo.processInfo.environment
-      var developerDirectories: [String] = []
-      for path in (environment["DYLD_FRAMEWORK_PATH"] ?? "").split(separator: ":") {
-        if let range = path.range(of: "/Contents/Developer/") {
-          developerDirectories.append(String(path[..<range.lowerBound]) + "/Contents/Developer")
-        }
-      }
-      if environment["SDKROOT"] == nil,
-        let result = try? run(
-          executable: URL(fileURLWithPath: "/usr/bin/xcode-select"),
-          arguments: ["-p"]
-        ),
-        result.status == 0
-      {
-        let developerDirectory = result.standardOutput
-          .trimmingCharacters(in: .whitespacesAndNewlines)
-        if !developerDirectory.isEmpty {
-          developerDirectories.append(developerDirectory)
-        }
-      }
-      for developerDirectory in developerDirectories {
-        let sdk = URL(fileURLWithPath: developerDirectory)
-          .appendingPathComponent("Platforms")
-          .appendingPathComponent("MacOSX.platform")
-          .appendingPathComponent("Developer")
-          .appendingPathComponent("SDKs")
-          .appendingPathComponent("MacOSX.sdk")
-        if FileManager.default.fileExists(atPath: sdk.path) {
-          return sdk.path
-        }
-      }
-      return nil
-    }()
-  #endif
 
   private func render(diagnostics: [CompilerDiagnostic], in source: String) -> String {
     let sourceLines = source.components(separatedBy: "\n")

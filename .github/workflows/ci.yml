@@ -16,7 +16,7 @@ concurrency:
 jobs:
   macos:
     name: macOS
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - name: Run tests
@@ -26,9 +26,9 @@ jobs:
     strategy:
       matrix:
         swift:
-          - '6.1.2'
+          - '6.2.0'
     name: macOS (Swiftly ${{ matrix.swift }})
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - name: Install Swift ${{ matrix.swift }}
@@ -44,8 +44,7 @@ jobs:
     strategy:
       matrix:
         swift:
-          - '6.0'
-          - '6.1'
+          - '6.2'
     name: Linux (Swift ${{ matrix.swift }})
     runs-on: ubuntu-latest
     container: swift:${{ matrix.swift }}

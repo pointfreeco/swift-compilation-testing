@@ -8,7 +8,7 @@
   /// `SwiftSetting`:
   ///
   /// ```swift
-  /// assertCompilation(
+  /// await assertCompilation(
   ///   flags: [.languageMode(.v6), .defaultIsolation(MainActor.self)]
   /// ) {
   ///   """
@@ -21,7 +21,7 @@
   /// line argument, so untyped flags can be passed alongside typed ones:
   ///
   /// ```swift
-  /// assertCompilation(
+  /// await assertCompilation(
   ///   flags: [.languageMode(.v6), "-verify-additional-prefix", "expected-"]
   /// ) {
   ///   """
@@ -120,6 +120,8 @@
 
     /// Escalates all warnings to errors, _i.e._ `-warnings-as-errors`.
     public static let warningsAsErrors = Self(arguments: ["-warnings-as-errors"])
+
+    public static let noWarningsAsErrors = Self(arguments: ["-no-warnings-as-errors"])
 
     /// Enables strict memory safety checking, _i.e._ `-strict-memory-safety`.
     public static let strictMemorySafety = Self(arguments: ["-strict-memory-safety"])

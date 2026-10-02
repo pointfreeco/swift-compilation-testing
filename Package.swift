@@ -1,4 +1,4 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
 
 import CompilerPluginSupport
 import PackageDescription
@@ -7,7 +7,7 @@ let package = Package(
   name: "swift-compilation-testing",
   platforms: [
     .iOS(.v13),
-    .macOS(.v10_15),
+    .macOS(.v13),
     .tvOS(.v13),
     .watchOS(.v6),
   ],
@@ -19,13 +19,19 @@ let package = Package(
   ],
   dependencies: [
     .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", from: "1.19.0"),
+    .package(url: "https://github.com/swiftlang/swift-subprocess", from: "1.0.0"),
     .package(url: "https://github.com/swiftlang/swift-syntax", "509.0.0"..<"605.0.0"),
   ],
   targets: [
     .target(
       name: "CompilationTesting",
       dependencies: [
-        .product(name: "InlineSnapshotTesting", package: "swift-snapshot-testing")
+        .product(name: "InlineSnapshotTesting", package: "swift-snapshot-testing"),
+        .product(
+          name: "Subprocess",
+          package: "swift-subprocess",
+          condition: .when(platforms: [.macOS, .linux, .windows])
+        ),
       ]
     ),
     .testTarget(
