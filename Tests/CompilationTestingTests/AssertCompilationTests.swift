@@ -1,4 +1,4 @@
-#if canImport(Testing) && (os(macOS) || os(Linux) || os(Windows))
+#if os(macOS) || os(Linux) || os(Windows)
   import CompilationTesting
   import Testing
 
