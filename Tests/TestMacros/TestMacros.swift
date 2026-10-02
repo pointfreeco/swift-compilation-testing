@@ -1,6 +1,10 @@
 @attached(peer)
 public macro Constant() = #externalMacro(module: "TestMacrosPlugin", type: "ConstantMacro")
 
+@attached(extension, conformances: Equatable, names: named(==))
+public macro InvalidDeriveEquatable() =
+  #externalMacro(module: "TestMacrosPlugin", type: "InvalidDeriveEquatableMacro")
+
 @attached(memberAttribute)
 public macro DeriveEquatable() =
   #externalMacro(module: "TestMacrosPlugin", type: "DeriveEquatableMacro")

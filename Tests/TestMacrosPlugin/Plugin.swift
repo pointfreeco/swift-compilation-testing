@@ -9,5 +9,6 @@ struct TestMacrosPlugin: CompilerPlugin {
     DeriveEquatableMacro.self,
     EquatableCheckPassMacro.self,
     EquatableCheckFailMacro.self,
+    InvalidDeriveEquatableMacro.self,
   ]
 }
