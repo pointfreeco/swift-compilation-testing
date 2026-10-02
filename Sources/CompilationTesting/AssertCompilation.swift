@@ -1,13 +1,15 @@
 #if os(macOS) || os(Linux) || os(Windows)
   import Foundation
   import InlineSnapshotTesting
-  @_spi(Internals) import SnapshotTesting
+  import SnapshotTesting
   import Subprocess
+  import System
+  import Testing
 
   /// Asserts that a given piece of Swift source code emits certain diagnostics when compiled.
   ///
-  /// The code is type-checked using a Swift compiler, and any diagnostics produced are rendered
-  /// inline into the test file as a snapshot:
+  /// By default, the code is parsed as a library source file and type-checked using a Swift
+  /// compiler. Any diagnostics produced are rendered inline into the test file as a snapshot:
   ///
   /// ```swift
   /// await assertCompilation {
@@ -53,10 +55,12 @@
   /// ```
   ///
   /// Flags can also be applied to entire scopes using the
-  /// ``Testing/Trait/compilation(flags:)`` trait or the `withCompilationTesting` function. Flags
-  /// passed here are appended after any ambient flags.
+  /// ``Testing/Trait/compilation(mode:flags:)`` trait or the `withCompilationTesting` function.
+  /// Flags passed here are appended after any ambient flags.
   ///
   /// - Parameters:
+  ///   - mode: The compilation mode to use, or `nil` to inherit the ambient mode. The root default
+  ///     is ``CompilationMode/library``.
   ///   - flags: Additional flags to pass to the Swift compiler, _e.g._
   ///     `[.languageMode(.v6)]`, `[.strictConcurrency(.complete)]`, etc. Appended after any
   ///     ambient flags.
@@ -72,6 +76,7 @@
   ///   - line: The line number on which failure occurred.
   ///   - column: The column on which failure occurred.
   public func assertCompilation(
+    mode: CompilationMode? = nil,
     flags: [SwiftFlag] = [],
     message: @autoclosure () -> String = "",
     record: SnapshotTestingConfiguration.Record? = nil,
@@ -86,19 +91,14 @@
     let source = code()
     let actual: String?
     do {
-      let flags = (testModuleSearchFlags + CompilationTesting.flags + flags)
-        .flatMap(\.arguments)
-      let diagnostics = try await compile(source, flags: flags)
+      let diagnostics = try await compile(
+        source,
+        mode: mode,
+        flags: flags
+      )
       actual = diagnostics.isEmpty ? nil : render(diagnostics: diagnostics, in: source)
     } catch {
-      recordIssue(
-        "Failed to compile: \(error)",
-        fileID: fileID,
-        filePath: filePath,
-        line: line,
-        column: column
-      )
-      return
+      actual = "Failed to compile: \(error)"
     }
     guard actual != nil || expected != nil
     else { return }
@@ -135,26 +135,25 @@
 
   private func compile(
     _ source: String,
-    flags: [String]
+    mode: CompilationMode?,
+    flags: [SwiftFlag]
   ) async throws -> [CompilerDiagnostic] {
+    let mode = mode ?? CompilationTesting.config.mode
+    let flags = (testModuleSearchFlags + CompilationTesting.config.flags + flags)
+      .flatMap(\.arguments)
     let temporaryDirectory = URL(fileURLWithPath: NSTemporaryDirectory())
       .appendingPathComponent("swift-diagnostics-snapshots")
       .appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(
-      at: temporaryDirectory, withIntermediateDirectories: true
+      at: temporaryDirectory,
+      withIntermediateDirectories: true
     )
     defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
-    // NB: Naming the file "main.swift" allows top-level statements.
-    let sourceURL = temporaryDirectory.appendingPathComponent("main.swift")
+    let sourceURL = temporaryDirectory.appendingPathComponent(mode.fileName)
     try source.write(to: sourceURL, atomically: true, encoding: .utf8)
 
-    // NB: Flags the library depends on come after the caller's so that they always win.
-    //
-    // NB: '-emit-sil' (rather than '-typecheck') runs the compiler's mandatory SIL passes, which
-    //     produce diagnostics type checking alone does not: region isolation ('sending'), definite
-    //     initialization, noncopyable consume checking, etc. The SIL output itself is discarded.
     let arguments =
-      flags + [
+      flags + mode.flags + [
         "-emit-sil",
         "-o", temporaryDirectory.appendingPathComponent("main.sil").path,
         "-diagnostic-style", "llvm",
@@ -163,7 +162,7 @@
 
     let executable =
       ProcessInfo.processInfo.environment["SWIFT_EXEC"]
-      .map { Subprocess.Executable.path(.init($0)) }
+      .map { Subprocess.Executable.path(FilePath($0)) }
       ?? .name("swiftc")
 
     let result = try await Subprocess.run(
@@ -180,7 +179,9 @@
       // NB: Diagnostics take the form "<path>:<line>:<column>: <severity>: <message>". Other
       //     lines (source echoes, caret markers, fix-its) are ignored.
       let components = outputLine.split(
-        separator: ":", maxSplits: 4, omittingEmptySubsequences: false
+        separator: ":",
+        maxSplits: 4,
+        omittingEmptySubsequences: false
       )
       guard
         components.count == 5,

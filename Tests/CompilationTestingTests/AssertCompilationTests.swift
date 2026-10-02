@@ -36,7 +36,32 @@
           """
           let x = 1
           let y = x + 1
-          _ = y
+          """
+        }
+      }
+
+      @Test func `source is parsed as a library`() async {
+        await assertCompilation(flags: [.languageMode(.v6)]) {
+          """
+          var count = 0
+          """
+        } diagnostics: {
+          """
+          var count = 0
+              ˄
+              ╰─ error: var 'count' is not concurrency-safe because it is nonisolated global shared mutable state [#MutableGlobalVariable]
+              ╰─ note: convert 'count' to a 'let' constant to make 'Sendable' shared state immutable
+              ╰─ note: add '@MainActor' to make var 'count' part of global actor 'MainActor'
+              ╰─ note: disable concurrency-safety checks if accesses are protected by an external synchronization mechanism
+          """
+        }
+      }
+
+      @Test func `source can be parsed as main`() async {
+        await assertCompilation(mode: .main, flags: [.languageMode(.v6)]) {
+          """
+          var count = 0
+          count += 1
           """
         }
       }
@@ -77,7 +102,9 @@
             var count = 0
           }
           func send(_ value: some Sendable) {}
-          send(Model())
+          func test() {
+            send(Model())
+          }
           """
         }
       }
@@ -89,13 +116,15 @@
             var count = 0
           }
           func send(_ value: some Sendable) {}
-          send(Model())
+          func test() {
+            send(Model())
+          }
           """
         } diagnostics: {
           """
-          send(Model())
-          ˄
-          ╰─ error: type 'Model' does not conform to the 'Sendable' protocol
+            send(Model())
+            ˄
+            ╰─ error: type 'Model' does not conform to the 'Sendable' protocol
           class Model {
                 ˄
                 ╰─ note: class 'Model' does not conform to the 'Sendable' protocol
@@ -107,13 +136,15 @@
         await assertCompilation {
           """
           import SnapshotTesting
-          SnapshotTesting.diffTool = .ksdiff
+          func test() {
+            SnapshotTesting.diffTool = .ksdiff
+          }
           """
         } diagnostics: {
           """
-          SnapshotTesting.diffTool = .ksdiff
-                          ˄
-                          ╰─ warning: 'diffTool' is deprecated: Use 'withSnapshotTesting' to customize the diff tool. See the documentation for more information. [#DeprecatedDeclaration]
+            SnapshotTesting.diffTool = .ksdiff
+                            ˄
+                            ╰─ warning: 'diffTool' is deprecated: Use 'withSnapshotTesting' to customize the diff tool. See the documentation for more information. [#DeprecatedDeclaration]
           """
         }
       }
@@ -212,6 +243,48 @@
           }
         }
       }
+
+      @Test func `override compilation mode using 'withCompilationTesting'`() async {
+        await withCompilationTesting(mode: .main) {
+          await assertCompilation {
+            """
+            var count = 0
+            count += 1
+            """
+          }
+        }
+      }
+
+      @Test func `failed to compile`() async {
+        await assertCompilation(flags: ["-non-existent-flag"]) {
+        """
+        let x = 1
+        """
+        } diagnostics: {
+        """
+        Failed to compile: 'swiftc' terminated with status exited(1): …
+
+        error: unknown argument: '-non-existent-flag'
+
+        """
+        }
+      }
+
+      @Test func `strict memory safety`() async {
+        await assertCompilation(flags: [.strictMemorySafety]) {
+          """
+          @unsafe let count = 0
+          let copy = count
+          """
+        } diagnostics: {
+          """
+          let copy = count
+                     ˄
+                     ╰─ warning: expression uses unsafe constructs but is not marked with 'unsafe' [#StrictMemorySafety]
+                     ╰─ note: reference to unsafe let 'count'
+          """
+        }
+      }
     }
 
     @Suite(.compilation(flags: [.languageMode(.v6)]))
@@ -243,6 +316,16 @@
           class Counter {
             static var shared = Counter()
           }
+          """
+        }
+      }
+
+      @Test(.compilation(mode: .main))
+      func `test trait compilation mode overrides suite compilation mode`() async {
+        await assertCompilation {
+          """
+          var count = 0
+          count += 1
           """
         }
       }

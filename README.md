@@ -19,7 +19,8 @@ exercises them—your test suite only ever contains code that compiles.
 
 This library lets you write those guarantees down as tests. Pass Swift source code to
 `assertCompilation`, and the library compiles it and snapshots any diagnostics directly into
-your test file:
+your test file. By default, source is parsed as a library file, so declarations have module-scope
+semantics and executable statements are not accepted at the top level:
 
 ```swift
 import DiagnosticsSnapshots
@@ -57,6 +58,17 @@ test source, at the call site:
 
 If the code compiles cleanly, no `diagnostics` closure is written, and the assertion simply
 passes.
+
+To compile a `main.swift` file with top-level executable statements, pass the `.main` mode:
+
+```swift
+await assertCompilation(mode: .main) {
+  """
+  var count = 0
+  count += 1
+  """
+}
+```
 
 ## Compiler flags
 
@@ -119,10 +131,10 @@ on:
 
 ## Scoping configuration
 
-Flags can be applied to an entire suite using the `.compilation` trait:
+Compilation mode and flags can be applied to an entire suite using the `.compilation` trait:
 
 ```swift
-@Suite(.compilation(flags: [.languageMode(.v6)]))
+@Suite(.compilation(mode: .main, flags: [.languageMode(.v6)]))
 struct FeatureTests {
   // ...
 }
@@ -133,16 +145,17 @@ Or to any scope—including XCTest's `invokeTest`—using `withCompilationTestin
 ```swift
 class FeatureTests: XCTestCase {
   override func invokeTest() {
-    withCompilationTesting(flags: [.languageMode(.v6)]) {
+    withCompilationTesting(mode: .main, flags: [.languageMode(.v6)]) {
       super.invokeTest()
     }
   }
 }
 ```
 
-Flags accumulate: ambient flags come first, and flags passed to `assertCompilation` itself come
-last. Because the compiler treats the last occurrence of most options as authoritative, more
-specific flags win.
+Compilation mode defaults to `.library`. An explicitly supplied mode overrides the ambient mode;
+otherwise it is inherited. Flags accumulate: ambient flags come first, and flags passed to
+`assertCompilation` itself come last. Because the compiler treats the last occurrence of most
+options as authoritative, more specific flags win.
 
 ## Installation
 
