@@ -226,16 +226,16 @@
     }
 
     var renderedLines: [String] = []
-    for group in groups {
-      let sourceLine =
-        group.line - 1 < sourceLines.count && group.line > 0
-        ? sourceLines[group.line - 1]
-        : ""
-      let indent = String(sourceLine.prefix(max(0, group.column - 1)).map { $0 == "\t" ? $0 : " " })
+    for (index, sourceLine) in sourceLines.enumerated() {
       renderedLines.append(sourceLine)
-      renderedLines.append("\(indent)˄")
-      for diagnostic in group.diagnostics {
-        renderedLines.append("\(indent)╰─ \(diagnostic.severity): \(diagnostic.message)")
+      for group in groups where group.line == index + 1 {
+        let indent = String(
+          sourceLine.prefix(max(0, group.column - 1)).map { $0 == "\t" ? $0 : " " }
+        )
+        renderedLines.append("\(indent)˄")
+        for diagnostic in group.diagnostics {
+          renderedLines.append("\(indent)╰─ \(diagnostic.severity): \(diagnostic.message)")
+        }
       }
     }
     return renderedLines.joined(separator: "\n")

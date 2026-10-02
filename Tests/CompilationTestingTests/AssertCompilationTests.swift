@@ -83,6 +83,7 @@
           """
         } diagnostics: {
           """
+          class Counter {}
           enum Sharing { static var counter = Counter() }
                                     ˄
                                     ╰─ error: static property 'counter' is not concurrency-safe because it is nonisolated global shared mutable state [#MutableGlobalVariable]
@@ -122,12 +123,17 @@
           """
         } diagnostics: {
           """
-            send(Model())
-            ˄
-            ╰─ error: type 'Model' does not conform to the 'Sendable' protocol
           class Model {
                 ˄
                 ╰─ note: class 'Model' does not conform to the 'Sendable' protocol
+            var count = 0
+          }
+          func send(_ value: some Sendable) {}
+          func test() {
+            send(Model())
+            ˄
+            ╰─ error: type 'Model' does not conform to the 'Sendable' protocol
+          }
           """
         }
       }
@@ -142,9 +148,12 @@
           """
         } diagnostics: {
           """
+          import SnapshotTesting
+          func test() {
             SnapshotTesting.diffTool = .ksdiff
                             ˄
                             ╰─ warning: 'diffTool' is deprecated: Use 'withSnapshotTesting' to customize the diff tool. See the documentation for more information. [#DeprecatedDeclaration]
+          }
           """
         }
       }
@@ -159,6 +168,9 @@
           """
         } diagnostics: {
           """
+          import TestMacros
+
+          @Constant
           var count = 0
           ˄
           ╰─ error: '@Constant' can only be applied to 'let' declarations (from macro 'Constant')
@@ -191,9 +203,17 @@
           """
         } diagnostics: {
           """
+          import TestMacros
+
+          struct NonEquatable {}
+
+          @DeriveEquatable
+          struct User {
+            var name: String
             var avatar: NonEquatable
             ˄
             ╰─ error: 'NonEquatable' does not conform to 'Equatable' (from macro 'EquatableCheck')
+          }
           """
         }
       }
@@ -210,15 +230,19 @@
           """
         } diagnostics: {
           """
+          class Counter {
             static var shared = Counter()
                        ˄
                        ╰─ error: static property 'shared' is not concurrency-safe because it is nonisolated global shared mutable state [#MutableGlobalVariable]
                        ╰─ note: convert 'shared' to a 'let' constant to make 'Sendable' shared state immutable
                        ╰─ note: add '@MainActor' to make static property 'shared' part of global actor 'MainActor'
                        ╰─ note: disable concurrency-safety checks if accesses are protected by an external synchronization mechanism
+          }
+          func greet() {
             let name = "Blob"
                 ˄
                 ╰─ error: initialization of immutable value 'name' was never used; consider replacing with assignment to '_' or removing it [#NoUsage]
+          }
           """
         }
       }
@@ -233,12 +257,14 @@
             """
           } diagnostics: {
             """
+            class Counter {
               static var shared = Counter()
                          ˄
                          ╰─ error: static property 'shared' is not concurrency-safe because it is nonisolated global shared mutable state [#MutableGlobalVariable]
                          ╰─ note: convert 'shared' to a 'let' constant to make 'Sendable' shared state immutable
                          ╰─ note: add '@MainActor' to make static property 'shared' part of global actor 'MainActor'
                          ╰─ note: disable concurrency-safety checks if accesses are protected by an external synchronization mechanism
+            }
             """
           }
         }
@@ -257,16 +283,16 @@
 
       @Test func `failed to compile`() async {
         await assertCompilation(flags: ["-non-existent-flag"]) {
-        """
-        let x = 1
-        """
+          """
+          let x = 1
+          """
         } diagnostics: {
-        """
-        Failed to compile: 'swiftc' terminated with status exited(1): …
+          """
+          Failed to compile: 'swiftc' terminated with status exited(1): …
 
-        error: unknown argument: '-non-existent-flag'
+          error: unknown argument: '-non-existent-flag'
 
-        """
+          """
         }
       }
 
@@ -278,6 +304,7 @@
           """
         } diagnostics: {
           """
+          @unsafe let count = 0
           let copy = count
                      ˄
                      ╰─ warning: expression uses unsafe constructs but is not marked with 'unsafe' [#StrictMemorySafety]
@@ -298,12 +325,14 @@
           """
         } diagnostics: {
           """
+          class Counter {
             static var shared = Counter()
                        ˄
                        ╰─ error: static property 'shared' is not concurrency-safe because it is nonisolated global shared mutable state [#MutableGlobalVariable]
                        ╰─ note: convert 'shared' to a 'let' constant to make 'Sendable' shared state immutable
                        ╰─ note: add '@MainActor' to make static property 'shared' part of global actor 'MainActor'
                        ╰─ note: disable concurrency-safety checks if accesses are protected by an external synchronization mechanism
+          }
           """
         }
       }
@@ -342,15 +371,19 @@
           """
         } diagnostics: {
           """
+          class Counter {
             static var shared = Counter()
                        ˄
                        ╰─ error: static property 'shared' is not concurrency-safe because it is nonisolated global shared mutable state [#MutableGlobalVariable]
                        ╰─ note: convert 'shared' to a 'let' constant to make 'Sendable' shared state immutable
                        ╰─ note: add '@MainActor' to make static property 'shared' part of global actor 'MainActor'
                        ╰─ note: disable concurrency-safety checks if accesses are protected by an external synchronization mechanism
+          }
+          func greet() {
             let name = "Blob"
                 ˄
                 ╰─ error: initialization of immutable value 'name' was never used; consider replacing with assignment to '_' or removing it [#NoUsage]
+          }
           """
         }
       }
