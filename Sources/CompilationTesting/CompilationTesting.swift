@@ -24,11 +24,6 @@
 /// }
 /// ```
 ///
-/// Compilation mode inherits from an outer scope when omitted, and otherwise overrides it. The
-/// root default is ``CompilationMode/library``. Imports and flags accumulate, with values passed
-/// directly to `assertCompilation` added last. Because the compiler treats the last occurrence of
-/// most options as authoritative, more specific flags win.
-///
 /// - Parameters:
 ///   - mode: The compilation mode to use, or `nil` to inherit the mode already in scope.
 ///   - imports: Module names to import, appended after any imports already in scope.

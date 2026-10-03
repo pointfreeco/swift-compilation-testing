@@ -1,18 +1,10 @@
 import Testing
 
-/// A trait that configures compilation testing.
-public struct _CompilationTestTrait: SuiteTrait, TestTrait {
-  public let isRecursive = true
-  let flags: [SwiftFlag]
-  let imports: [String]
-  let mode: CompilationMode?
-  let record: RecordMode?
-}
-
 extension Trait where Self == _CompilationTestTrait {
   /// Configure compilation testing in a suite or test.
   ///
-  /// For example, to compile every assertion in a suite with a particular language mode:
+  /// This allows you to override the compilation mode (library or top-level executable), default
+  /// imports, and Swift flags to use for each assertion in a test or suite:
   ///
   /// ```swift
   /// @Suite(
@@ -27,11 +19,6 @@ extension Trait where Self == _CompilationTestTrait {
   /// }
   /// ```
   ///
-  /// Compilation mode inherits from an outer scope when omitted, and otherwise overrides it. The
-  /// root default is ``CompilationMode/library``. Imports and flags accumulate, with values passed
-  /// directly to `assertCompilation` added last. Because the compiler treats the last occurrence
-  /// of most options as authoritative, more specific flags win.
-  ///
   /// - Parameters:
   ///   - mode: The compilation mode to use, or `nil` to inherit the mode already in scope.
   ///   - imports: Module names to import, appended after any imports already in scope.
@@ -45,6 +32,14 @@ extension Trait where Self == _CompilationTestTrait {
   ) -> Self {
     _CompilationTestTrait(flags: flags, imports: imports, mode: mode, record: record)
   }
+}
+
+public struct _CompilationTestTrait: SuiteTrait, TestTrait {
+  public let isRecursive = true
+  let flags: [SwiftFlag]
+  let imports: [String]
+  let mode: CompilationMode?
+  let record: RecordMode?
 }
 
 extension _CompilationTestTrait: TestScoping {

@@ -171,7 +171,7 @@ private func compile(
   let result = try await Subprocess.run(
     executable,
     arguments: Arguments(arguments),
-    workingDirectory: .init(temporaryDirectory.path),
+    workingDirectory: FilePath(temporaryDirectory.path),
     output: .discarded,
     error: .string(limit: .max)
   )
