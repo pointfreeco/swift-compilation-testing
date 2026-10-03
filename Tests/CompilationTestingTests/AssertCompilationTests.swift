@@ -30,6 +30,29 @@ extension BaseSuite {
       }
     }
 
+    @Test func `compilation fix-it`() async {
+      await assertCompilation(mode: .main) {
+        """
+        @available(*, unavailable, renamed: "newAPI")
+        func oldAPI() {}
+
+        oldAPI()
+        """
+      } diagnostics: {
+        """
+        @available(*, unavailable, renamed: "newAPI")
+        func oldAPI() {}
+             ˄
+             ╰─ note: 'oldAPI()' has been explicitly marked unavailable here
+
+        oldAPI()
+        ˄
+        ╰─ error: 'oldAPI()' has been renamed to 'newAPI'
+        ╰─ fix-it: newAPI
+        """
+      }
+    }
+
     @Test func `no compilation diagnostics`() async {
       await assertCompilation {
         """
@@ -50,8 +73,11 @@ extension BaseSuite {
             ˄
             ╰─ error: var 'count' is not concurrency-safe because it is nonisolated global shared mutable state [#MutableGlobalVariable]
             ╰─ note: convert 'count' to a 'let' constant to make 'Sendable' shared state immutable
+            ╰─ fix-it: let
             ╰─ note: add '@MainActor' to make var 'count' part of global actor 'MainActor'
+            ╰─ fix-it: @MainActor
             ╰─ note: disable concurrency-safety checks if accesses are protected by an external synchronization mechanism
+            ╰─ fix-it: nonisolated(unsafe)
         """
       }
     }
@@ -87,8 +113,11 @@ extension BaseSuite {
                                   ˄
                                   ╰─ error: static property 'counter' is not concurrency-safe because it is nonisolated global shared mutable state [#MutableGlobalVariable]
                                   ╰─ note: convert 'counter' to a 'let' constant to make 'Sendable' shared state immutable
+                                  ╰─ fix-it: let
                                   ╰─ note: add '@MainActor' to make static property 'counter' part of global actor 'MainActor'
+                                  ╰─ fix-it: @MainActor
                                   ╰─ note: disable concurrency-safety checks if accesses are protected by an external synchronization mechanism
+                                  ╰─ fix-it: nonisolated(unsafe)
         """
       }
     }
@@ -289,13 +318,17 @@ extension BaseSuite {
                      ˄
                      ╰─ error: static property 'shared' is not concurrency-safe because it is nonisolated global shared mutable state [#MutableGlobalVariable]
                      ╰─ note: convert 'shared' to a 'let' constant to make 'Sendable' shared state immutable
+                     ╰─ fix-it: let
                      ╰─ note: add '@MainActor' to make static property 'shared' part of global actor 'MainActor'
+                     ╰─ fix-it: @MainActor
                      ╰─ note: disable concurrency-safety checks if accesses are protected by an external synchronization mechanism
+                     ╰─ fix-it: nonisolated(unsafe)
         }
         func greet() {
           let name = "Blob"
               ˄
               ╰─ error: initialization of immutable value 'name' was never used; consider replacing with assignment to '_' or removing it [#NoUsage]
+              ╰─ fix-it: _
         }
         """
       }
@@ -316,8 +349,11 @@ extension BaseSuite {
                        ˄
                        ╰─ error: static property 'shared' is not concurrency-safe because it is nonisolated global shared mutable state [#MutableGlobalVariable]
                        ╰─ note: convert 'shared' to a 'let' constant to make 'Sendable' shared state immutable
+                       ╰─ fix-it: let
                        ╰─ note: add '@MainActor' to make static property 'shared' part of global actor 'MainActor'
+                       ╰─ fix-it: @MainActor
                        ╰─ note: disable concurrency-safety checks if accesses are protected by an external synchronization mechanism
+                       ╰─ fix-it: nonisolated(unsafe)
           }
           """
         }
@@ -362,6 +398,7 @@ extension BaseSuite {
         let copy = count
                    ˄
                    ╰─ warning: expression uses unsafe constructs but is not marked with 'unsafe' [#StrictMemorySafety]
+                   ╰─ fix-it: unsafe
                    ╰─ note: reference to unsafe let 'count'
         """
       }
@@ -384,8 +421,11 @@ extension BaseSuite {
                      ˄
                      ╰─ error: static property 'shared' is not concurrency-safe because it is nonisolated global shared mutable state [#MutableGlobalVariable]
                      ╰─ note: convert 'shared' to a 'let' constant to make 'Sendable' shared state immutable
+                     ╰─ fix-it: let
                      ╰─ note: add '@MainActor' to make static property 'shared' part of global actor 'MainActor'
+                     ╰─ fix-it: @MainActor
                      ╰─ note: disable concurrency-safety checks if accesses are protected by an external synchronization mechanism
+                     ╰─ fix-it: nonisolated(unsafe)
         }
         """
       }
@@ -439,13 +479,17 @@ extension BaseSuite {
                      ˄
                      ╰─ error: static property 'shared' is not concurrency-safe because it is nonisolated global shared mutable state [#MutableGlobalVariable]
                      ╰─ note: convert 'shared' to a 'let' constant to make 'Sendable' shared state immutable
+                     ╰─ fix-it: let
                      ╰─ note: add '@MainActor' to make static property 'shared' part of global actor 'MainActor'
+                     ╰─ fix-it: @MainActor
                      ╰─ note: disable concurrency-safety checks if accesses are protected by an external synchronization mechanism
+                     ╰─ fix-it: nonisolated(unsafe)
         }
         func greet() {
           let name = "Blob"
               ˄
               ╰─ error: initialization of immutable value 'name' was never used; consider replacing with assignment to '_' or removing it [#NoUsage]
+              ╰─ fix-it: _
         }
         """
       }

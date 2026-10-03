@@ -130,6 +130,7 @@ private struct CompilerDiagnostic {
   var column: Int
   var severity: String
   var message: String
+  var fixIts: [String] = []
 }
 
 private struct CompilerError: Error, CustomStringConvertible {
@@ -178,9 +179,9 @@ private func compile(
   let output = result.standardError
 
   var diagnostics: [CompilerDiagnostic] = []
+  let sourceLines = source.components(separatedBy: "\n")
+  var isReadingFixIt = false
   for outputLine in output.split(separator: "\n", omittingEmptySubsequences: true) {
-    // NB: Diagnostics take the form "<path>:<line>:<column>: <severity>: <message>". Other
-    //     lines (source echoes, caret markers, fix-its) are ignored.
     let components = outputLine.split(
       separator: ":",
       maxSplits: 4,
@@ -192,12 +193,31 @@ private func compile(
       let column = Int(components[2]),
       case let severity = components[3].trimmingCharacters(in: .whitespaces),
       ["error", "warning", "note", "remark"].contains(severity)
-    else { continue }
+    else {
+      let line = String(outputLine)
+      let sourceLine = diagnostics.last.flatMap { diagnostic -> String? in
+        let index = diagnostic.line - 1
+        return sourceLines.indices.contains(index) ? sourceLines[index] : nil
+      }
+      if line.trimmingCharacters(in: .whitespaces).isEmpty {
+        isReadingFixIt = false
+      } else if line.contains("^") || line.contains("~") {
+        isReadingFixIt = true
+      } else if isReadingFixIt,
+        line != sourceLine,
+        !sourceLines.contains(line.trimmingCharacters(in: .whitespaces))
+      {
+        diagnostics[diagnostics.count - 1].fixIts.append(line.trimmingCharacters(in: .whitespaces))
+        isReadingFixIt = false
+      }
+      continue
+    }
     let message = components[4].trimmingCharacters(in: .whitespaces)
     guard !(severity == "note" && message.contains("in expansion of macro")) else { continue }
     diagnostics.append(
       CompilerDiagnostic(line: line, column: column, severity: severity, message: message)
     )
+    isReadingFixIt = false
   }
   guard !diagnostics.isEmpty || result.terminationStatus.isSuccess
   else {
@@ -235,6 +255,9 @@ private func render(diagnostics: [CompilerDiagnostic], in source: String) -> Str
       renderedLines.append("\(indent)˄")
       for diagnostic in group.diagnostics {
         renderedLines.append("\(indent)╰─ \(diagnostic.severity): \(diagnostic.message)")
+        for fixIt in diagnostic.fixIts {
+          renderedLines.append("\(indent)╰─ fix-it: \(fixIt)")
+        }
       }
     }
   }
