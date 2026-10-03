@@ -1,6 +1,6 @@
-import SnapshotTesting
+import CompilationTesting
 import Testing
 
-@Suite(.snapshots(record: .failed, diffTool: .ksdiff))
+@Suite(.compilation(record: .failed))
 struct BaseSuite {
 }

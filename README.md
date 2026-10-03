@@ -1,29 +1,29 @@
-# Diagnostics Snapshots
+# Compilation Testing
 
-[![CI](https://github.com/pointfreeco/swift-diagnostics-snapshots/workflows/CI/badge.svg)](https://github.com/pointfreeco/swift-diagnostics-snapshots/actions?query=workflow%3ACI)
+[![](https://img.shields.io/badge/documentation-gray?logo=swift&logoColor=white)](https://swiftpackageindex.com/pointfreeco/swift-compilation-testing/main/documentation/compilationtesting)
+[![CI](https://github.com/pointfreeco/swift-compilation-testing/workflows/CI/badge.svg)](https://github.com/pointfreeco/swift-compilation-testing/actions?query=workflow%3ACI)
 [![Slack](https://img.shields.io/badge/slack-chat-informational.svg?label=Slack&logo=slack)](https://www.pointfree.co/slack-invite)
 
-Snapshot test the Swift compiler's diagnostics: assert that code compiles cleanly, or that it
-produces exactly the errors, warnings, and notes you expect.
-
-> [!NOTE]
-> This library is experimental.
+Unit test the Swift compiler's diagnostics on a snippet of Swift code. Assert that the code
+compiles cleanly, or that it produces exactly the errors, warnings, and notes you expect.
 
 ## Motivation
 
 Some of the most important guarantees a library makes are the ones enforced by the compiler: an
-API that is unavailable in certain contexts, a deprecation that steers users toward a
-replacement, a `Sendable` conformance that must _not_ be inferred, code that must stop compiling
-in the Swift 6 language mode. These guarantees are easy to break silently because nothing
-exercises them—your test suite only ever contains code that compiles.
+API that is unavailable in certain contexts, a deprecation that steers users toward the correct
+usage, a value that is not allowed to escape a scope, or code that must not compile
+in the Swift 6 language mode. These guarantees are easy to break silently because one cannot
+write tests to prove that code does _not_ compile.
 
-This library lets you write those guarantees down as tests. Pass Swift source code to
-`assertCompilation`, and the library compiles it and snapshots any diagnostics directly into
-your test file. By default, source is parsed as a library file, so declarations have module-scope
-semantics and executable statements are not accepted at the top level:
+Until now!
+
+This library lets you write tests to prove that certain code should not compile by snapshotting
+the diagnostics it emits. Use the `assertCompilation` function with a string of Swift source code,
+and the library compiles it, renders any diagnostics inline, and then inserts the output directly
+into your test file:
 
 ```swift
-import DiagnosticsSnapshots
+import CompilationTesting
 
 @Test func conversion() async {
   await assertCompilation {
@@ -59,139 +59,52 @@ test source, at the call site:
 If the code compiles cleanly, no `diagnostics` closure is written, and the assertion simply
 passes.
 
-Modules can be imported automatically without repeating imports in every source snippet:
+Modules defined in your package can be imported into your assert code snippets and their symbols
+can be used:
 
 ```swift
-await assertCompilation(imports: ["MyLibrary"]) {
-  """
-  useDeprecatedSymbol()
-  """
-}
-```
-
-Automatic imports are prepended to the compiled source and included in diagnostic snapshots.
-
-To compile a `main.swift` file with top-level executable statements, pass the `.main` mode:
-
-```swift
-await assertCompilation(mode: .main) {
-  """
-  var count = 0
-  count += 1
-  """
-}
-```
-
-## Compiler flags
-
-Assertions use `SWIFT_EXEC` when it is present in the test process's environment, and otherwise
-resolve `swiftc` from `PATH`.
-
-Flags can be passed to the compiler to test language modes, upcoming features, strict
-concurrency, and more, with a vocabulary mirroring SwiftPM's `SwiftSetting`:
-
-```swift
-@Test func mutableStatic() async {
-  await assertCompilation(flags: [.languageMode(.v6)]) {
-    """
-    class Counter {}
-    enum Sharing { static var counter = Counter() }
-    """
-  } diagnostics: {
-    """
-    enum Sharing { static var counter = Counter() }
-                              ˄
-                              ╰─ error: static property 'counter' is not concurrency-safe because it is nonisolated global shared mutable state [#MutableGlobalVariable]
-                              ╰─ note: convert 'counter' to a 'let' constant to make 'Sendable' shared state immutable
-                              ╰─ note: add '@MainActor' to make static property 'counter' part of global actor 'MainActor'
-                              ╰─ note: disable concurrency-safety checks if accesses are protected by an external synchronization mechanism
-    """
-  }
-}
-```
-
-Untyped flags can be passed alongside typed ones as string literals:
-
-```swift
-await assertCompilation(flags: [.languageMode(.v6), "-warnings-as-errors"]) {
-  // …
-}
-```
-
-## Testing your own library's diagnostics
-
-The modules of the package under test are automatically importable, so you can snapshot the
-diagnostics your own library produces—deprecations, unavailability, macro diagnostics, and so
-on:
-
-```swift
-@Test func deprecation() async {
+@Test func `unavailable == and !=`() async {
   await assertCompilation {
     """
-    import MyLibrary
-    useDeprecatedSymbol()
+    import StructuredQueries
+    @Table struct Reminder {
+      let id: Int
+    }
+    let _ = Reminder.where { $0.id == 1 }
     """
   } diagnostics: {
     """
-    useDeprecatedSymbol()
-    ˄
-    ╰─ warning: 'useDeprecatedSymbol()' is deprecated: Use 'useNewSymbol' instead. [#DeprecatedDeclaration]
+    import StructuredQueries
+    @Table struct Reminder {
+      let id: Int
+    }
+    let _ = Reminder.where { $0.id == 1 }
+                                   ˄
+                                   ╰─ error: '==' is unavailable: Use 'eq' (or 'is') instead.
     """
   }
 }
 ```
 
-## Scoping configuration
+## Documentation
 
-Compilation mode, imports, and flags can be applied to an entire suite using the `.compilation`
-trait:
+The documentation for the latest unstable and stable releases is available here:
 
-```swift
-@Suite(
-  .compilation(
-    mode: .main,
-    imports: ["MyLibrary"],
-    flags: [.languageMode(.v6)]
-  )
-)
-struct FeatureTests {
-  // ...
-}
-```
-
-Or to any scope—including XCTest's `invokeTest`—using `withCompilationTesting`:
-
-```swift
-class FeatureTests: XCTestCase {
-  override func invokeTest() {
-    withCompilationTesting(
-      mode: .main,
-      imports: ["MyLibrary"],
-      flags: [.languageMode(.v6)]
-    ) {
-      super.invokeTest()
-    }
-  }
-}
-```
-
-Compilation mode defaults to `.library`. An explicitly supplied mode overrides the ambient mode;
-otherwise it is inherited. Imports and flags accumulate: ambient values come first, and values
-passed to `assertCompilation` itself come last. Because the compiler treats the last occurrence
-of most options as authoritative, more specific flags win.
+  * [`main`](https://swiftpackageindex.com/pointfreeco/swift-compilation-testing/main/documentation/compilationtesting/)
+  * [0.x.x](https://swiftpackageindex.com/pointfreeco/swift-compilation-testing/~/documentation/compilationtesting/)
 
 ## Installation
 
-You can add DiagnosticsSnapshots to an SPM package by adding it as a dependency:
+You can add CompilationTesting to an SPM package by adding it as a dependency:
 
 ```swift
-.package(url: "https://github.com/pointfreeco/swift-diagnostics-snapshots", from: "0.1.0"),
+.package(url: "https://github.com/pointfreeco/swift-compilation-testing", from: "0.1.0"),
 ```
 
 And adding the product to any test target that needs it:
 
 ```swift
-.product(name: "DiagnosticsSnapshots", package: "swift-diagnostics-snapshots"),
+.product(name: "CompilationTesting", package: "swift-compilation-testing"),
 ```
 
 ## License

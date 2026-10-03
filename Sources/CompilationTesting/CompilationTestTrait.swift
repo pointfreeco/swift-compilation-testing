@@ -6,6 +6,7 @@ public struct _CompilationTestTrait: SuiteTrait, TestTrait {
   let flags: [SwiftFlag]
   let imports: [String]
   let mode: CompilationMode?
+  let record: RecordMode?
 }
 
 extension Trait where Self == _CompilationTestTrait {
@@ -35,12 +36,14 @@ extension Trait where Self == _CompilationTestTrait {
   ///   - mode: The compilation mode to use, or `nil` to inherit the mode already in scope.
   ///   - imports: Module names to import, appended after any imports already in scope.
   ///   - flags: Flags to pass to the Swift compiler, appended after any flags already in scope.
+  ///   - record: The snapshot recording mode, or `nil` to inherit the mode already in scope.
   public static func compilation(
     mode: CompilationMode? = nil,
     imports: [String] = [],
-    flags: [SwiftFlag] = []
+    flags: [SwiftFlag] = [],
+    record: RecordMode? = nil
   ) -> Self {
-    _CompilationTestTrait(flags: flags, imports: imports, mode: mode)
+    _CompilationTestTrait(flags: flags, imports: imports, mode: mode, record: record)
   }
 }
 
@@ -50,7 +53,7 @@ extension _CompilationTestTrait: TestScoping {
     testCase: Test.Case?,
     performing function: () async throws -> Void
   ) async throws {
-    try await withCompilationTesting(mode: mode, imports: imports, flags: flags) {
+    try await withCompilationTesting(mode: mode, imports: imports, flags: flags, record: record) {
       try await function()
     }
   }
