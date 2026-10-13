@@ -4,6 +4,24 @@ import Testing
 extension BaseSuite {
   @Suite struct AssertCompilationTests {
     @Test func `compilation failure`() async {
+      await assertCompilation(flags: [.languageMode(.v6)]) {
+        """
+        var count = 0
+        """
+      } diagnostics: {
+        """
+        var count = 0
+            ˄
+            ╰─ error: var 'count' is not concurrency-safe because it is nonisolated global shared mutable state [#MutableGlobalVariable]
+            ╰─ note: convert 'count' to a 'let' constant to make 'Sendable' shared state immutable
+            ╰─ fix-it: let
+            ╰─ note: add '@MainActor' to make var 'count' part of global actor 'MainActor'
+            ╰─ fix-it: @MainActor
+            ╰─ note: disable concurrency-safety checks if accesses are protected by an external synchronization mechanism
+            ╰─ fix-it: nonisolated(unsafe)
+        """
+      }
+      
       await assertCompilation {
         """
         #error("This is a compilation error")

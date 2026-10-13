@@ -1,8 +1,35 @@
 # Configuration
 
-Compilation settings can be supplied to one assertion or scoped over a test or suite. Settings
-from an outer scope are inherited by inner scopes. Imports and flags accumulate; a mode supplied
-by an inner scope replaces the inherited mode.
+Learn how you can configure the environment code snippets are compiled in.
+
+It is possible to configure the complication environment for your code snippets, and it can be done
+for each 
+[`assertCompilation`](<doc:assertCompilation(mode:imports:flags:message:record:of:diagnostics:fileID:file:function:line:column:)>)
+or for an entire `@Test` or `@Suite`.
+
+To configure a particular `assertCompilation`, simply pass additional arguments to the function:
+
+```swift
+await assertCompilation(mode: …, imports: …, flags: …, record: …) {
+  // ...
+}
+```
+
+To configure an entire `@Test` or `@Suite`, use the   [`.compilation`](<doc:Testing/Trait/compilation(mode:imports:flags:record:)>) test trait:
+
+```swift
+@Suite(
+ .compilation(mode: …, imports: …, flags: …, record: …)
+)
+struct MySuite {
+  @Test(
+    .compilation(mode: …, imports: …, flags: …, record: …)
+  )
+  func test() async {
+    // ...
+  }
+}
+```
 
 ## Compilation mode
 
@@ -15,7 +42,11 @@ await assertCompilation(flags: [.languageMode(.v6)]) {
   var count = 0
   """
 } diagnostics: {
-  // The mutable global diagnostic appears here.
+  """
+  var count = 0
+      ˄
+      ╰─ error: var 'count' is not concurrency-safe because it is nonisolated global shared mutable state [#MutableGlobalVariable]
+  """
 }
 ```
 
@@ -58,11 +89,6 @@ Use ``SwiftFlag/warningsAsErrors`` and ``SwiftFlag/noWarningsAsErrors`` to contr
 handling. Since flags are passed in order, a more specific ``SwiftFlag/noWarningsAsErrors`` can
 override an inherited ``SwiftFlag/warningsAsErrors`` setting.
 
-Flags are passed to `swiftc` after automatically discovered module-search flags. Call-site flags
-are appended after scoped flags, allowing the compiler's usual last-flag-wins behavior. The
-compiler executable comes from `SWIFT_EXEC` when that environment variable is set; otherwise the
-`swiftc` found on `PATH` is used.
-
 ## Recording snapshots
 
 Snapshots are recorded in `.missing` mode by default: a missing snapshot is written into the test
@@ -79,51 +105,3 @@ await assertCompilation(record: .all) {
 
 The other modes are ``RecordMode/failed``, which records failed assertions, and
 ``RecordMode/never``, which never writes snapshots. The latter is useful in continuous integration.
-
-## Suite and operation scopes
-
-The ``Trait/compilation(mode:imports:flags:record:)`` trait applies configuration to a test or
-suite:
-
-```swift
-@Suite(
-  .compilation(
-    imports: ["MyLibrary"],
-    flags: [.languageMode(.v6)],
-    record: .never
-  )
-)
-struct FeatureTests {
-  // Every assertion inherits the configuration.
-}
-```
-
-For an arbitrary operation, use ``withCompilationTesting(mode:imports:flags:record:operation:)``:
-
-```swift
-withCompilationTesting(
-  imports: ["MyLibrary"],
-  flags: [.languageMode(.v6)],
-  record: .all
-) {
-  // Assertions performed here inherit the configuration.
-}
-```
-
-The same scope is useful for XCTest. Wrap `super.invokeTest()` to apply settings to every test in
-an XCTest case:
-
-```swift
-import XCTest
-
-final class FeatureTests: XCTestCase {
-  override func invokeTest() {
-    withCompilationTesting(
-      imports: ["MyLibrary"],
-      flags: [.languageMode(.v6)]
-    ) {
-      super.invokeTest()
-    }
-  }
-}
-```

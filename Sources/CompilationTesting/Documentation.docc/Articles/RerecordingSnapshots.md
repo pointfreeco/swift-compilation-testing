@@ -33,18 +33,6 @@ struct CompilationTests {
 }
 ```
 
-For a temporary scope, use ``withCompilationTesting(mode:imports:flags:record:operation:)``:
-
-```swift
-await withCompilationTesting(record: .all) {
-  await assertCompilation {
-    """
-    let value = 1 + "!"
-    """
-  }
-}
-```
-
 After the snapshots have been updated, remove `.all` and run the tests again. The default
 ``RecordMode/missing`` strategy records only snapshots that do not yet exist, while
 ``RecordMode/never`` disables recording (which is useful in continuous integration).

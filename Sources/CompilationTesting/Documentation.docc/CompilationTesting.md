@@ -20,7 +20,6 @@ compiles. CompilationTesting lets you write the non-compiling examples down as t
 - <doc:GettingStarted>
 - <doc:TestingLibraryDiagnostics>
 - <doc:Configuration>
-- <doc:DiagnosticsSnapshots>
 - <doc:RerecordingSnapshots>
 
 ## Installation
