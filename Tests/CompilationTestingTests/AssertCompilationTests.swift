@@ -21,7 +21,7 @@ extension BaseSuite {
             ╰─ fix-it: nonisolated(unsafe)
         """
       }
-      
+
       await assertCompilation {
         """
         #error("This is a compilation error")
@@ -425,7 +425,7 @@ extension BaseSuite {
     @Test func `experimental feature flag`() async {
       await assertCompilation(flags: [.enableExperimentalFeature("MoveOnlyClasses")]) {
         "class Value: ~Copyable {}"
-      } 
+      }
     }
 
     @Test func `upcoming feature flag`() async {
@@ -447,5 +447,21 @@ extension BaseSuite {
       }
     }
 
+    @Test func `swift 4 language mode`() async {
+      await assertCompilation(flags: [.languageMode(.v4)]) {
+        """
+        func get() throws -> Int? { return 42 }
+        let value: Int? = try? get()
+        """
+      } diagnostics: {
+        """
+        func get() throws -> Int? { return 42 }
+        let value: Int? = try? get()
+                          ˄
+                          ╰─ error: value of optional type 'Int??' not unwrapped; did you mean to use 'try!' or chain with '?'?
+                          ╰─ fix-it: try!
+        """
+      }
+    }
   }
 }
