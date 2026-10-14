@@ -421,6 +421,32 @@ extension BaseSuite {
         """
       }
     }
+
+    @Test func `experimental feature flag`() async {
+      await assertCompilation(flags: [.enableExperimentalFeature("MoveOnlyClasses")]) {
+        "class Value: ~Copyable {}"
+      } 
+    }
+
+    @Test func `upcoming feature flag`() async {
+      await assertCompilation(
+        flags: [.languageMode(.v5), .enableUpcomingFeature("ExistentialAny")]
+      ) {
+        """
+        protocol Value {}
+        let value: Value? = nil
+        """
+      } diagnostics: {
+        """
+        protocol Value {}
+        let value: Value? = nil
+                   ˄
+                   ╰─ warning: use of protocol 'Value' as a type must be written 'any Value'; this will be an error in a future Swift language mode [#ExistentialAny]
+                   ╰─ fix-it: any Value
+        """
+      }
+    }
+
   }
 
   @Suite(.compilation(flags: [.languageMode(.v6)]))
