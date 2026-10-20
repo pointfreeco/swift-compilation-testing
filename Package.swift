@@ -39,8 +39,18 @@ let package = Package(
       name: "CompilationTestingTests",
       dependencies: [
         "CompilationTesting",
+        "CLibraryWrapper",
         "TestMacros",
       ]
+    ),
+    .target(
+      name: "CLibrary",
+      path: "Tests/CLibrary"
+    ),
+    .target(
+      name: "CLibraryWrapper",
+      dependencies: ["CLibrary"],
+      path: "Tests/CLibraryWrapper"
     ),
     .target(
       name: "TestMacros",
