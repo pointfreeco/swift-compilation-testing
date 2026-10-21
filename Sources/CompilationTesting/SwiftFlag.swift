@@ -89,10 +89,6 @@ public struct SwiftFlag: Sendable, ExpressibleByStringLiteral {
   }
 
   /// Adds a directory to the module import search path, _i.e._ `-I <path>`.
-  ///
-  /// Directories containing the modules of the current test's build are automatically added to
-  /// the search path, so that code compiled by `assertCompilation` can import the modules of
-  /// the package under test.
   public static func importPath(_ url: URL) -> Self {
     Self(arguments: ["-I", url.path])
   }
@@ -100,6 +96,16 @@ public struct SwiftFlag: Sendable, ExpressibleByStringLiteral {
   /// Adds a directory to the framework search path, _i.e._ `-F <path>`.
   public static func frameworkPath(_ url: URL) -> Self {
     Self(arguments: ["-F", url.path])
+  }
+
+  /// Loads a Clang module map, _i.e._ `-Xcc -fmodule-map-file=<path>`.
+  public static func moduleMap(_ url: URL) -> Self {
+    Self(arguments: ["-Xcc", "-fmodule-map-file=\(url.path)"])
+  }
+
+  /// Adds a directory to the Clang header search path, _i.e._ `-Xcc -I <path>`.
+  public static func headerSearchPath(_ url: URL) -> Self {
+    Self(arguments: ["-Xcc", "-I", "-Xcc", url.path])
   }
 
   /// Loads a macro implementation from a compiler plugin executable, _i.e._
