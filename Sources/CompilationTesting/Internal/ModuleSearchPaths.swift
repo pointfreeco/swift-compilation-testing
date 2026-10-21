@@ -2,7 +2,16 @@ import Foundation
 
 var moduleSearchFlags: [SwiftFlag] {
   get throws {
-    final class BundleLocator {}
+    var flags: [SwiftFlag] = []
+
+    // System modules and frameworks (e.g. XCTest)
+    let environment = ProcessInfo.processInfo.environment
+    for path in environment["DYLD_LIBRARY_PATH"]?.split(separator: ":") ?? [] {
+      flags.append(.importPath(URL(fileURLWithPath: String(path))))
+    }
+    for path in environment["DYLD_FRAMEWORK_PATH"]?.split(separator: ":") ?? [] {
+      flags.append(.frameworkPath(URL(fileURLWithPath: String(path))))
+    }
 
     var directories: [URL] = []
     func addCandidate(_ url: URL) {
@@ -15,6 +24,7 @@ var moduleSearchFlags: [SwiftFlag] {
       }
     }
     #if canImport(ObjectiveC)
+      final class BundleLocator {}
       addCandidate(Bundle(for: BundleLocator.self).bundleURL.deletingLastPathComponent())
     #else
       guard let executable = CommandLine.arguments.first
@@ -25,23 +35,23 @@ var moduleSearchFlags: [SwiftFlag] {
       addCandidate(URL(fileURLWithPath: executable).deletingLastPathComponent())
 
     #endif
-    return directories.flatMap(searchFlags(forBuildDirectory:))
+    flags.append(contentsOf: directories.flatMap(searchFlags(forBuildDirectory:)))
+    return flags
   }
 }
 
 private func searchFlags(forBuildDirectory directory: URL) -> [SwiftFlag] {
-  print("directory", directory.path())
   let fileManager = FileManager.default
   let contents = (try? fileManager.contentsOfDirectory(atPath: directory.path)) ?? []
   var flags: [SwiftFlag] = []
 
   // Modern build system:
-  // Swift modules
+  // • Swift modules
   flags.append(.importPath(directory))
-  // Dynamic libraries
+  // • Dynamic libraries
   flags.append(.frameworkPath(directory.appendingPathComponent("PackageFrameworks")))
   flags.append(.frameworkPath(directory))
-  // C libraries
+  // • C libraries
   let generatedModuleMaps =
     directory
     .deletingLastPathComponent()
@@ -54,9 +64,9 @@ private func searchFlags(forBuildDirectory directory: URL) -> [SwiftFlag] {
   }
 
   // Legacy build system:
-  // Swift modules
+  // • Swift modules and dynamic libraries
   flags.append(.importPath(directory.appendingPathComponent("Modules")))
-  // Dynamic libraries and C libraries
+  // • C libraries
   for item in contents.sorted() where item.hasSuffix(".build") {
     let moduleMap =
       directory
@@ -66,7 +76,7 @@ private func searchFlags(forBuildDirectory directory: URL) -> [SwiftFlag] {
   }
 
   // Both build systems:
-  // Macro plugin executables
+  // • Macro plugin executables
   for item in contents.sorted() {
     let url = directory.appendingPathComponent(item)
     guard url.pathExtension.isEmpty || url.pathExtension == "exe"
@@ -77,9 +87,11 @@ private func searchFlags(forBuildDirectory directory: URL) -> [SwiftFlag] {
       !isDirectory.boolValue,
       fileManager.isExecutableFile(atPath: url.path)
     else { continue }
-    flags.append(
-      .loadPluginExecutable(url, module: url.deletingPathExtension().lastPathComponent)
-    )
+    var module = url.deletingPathExtension().lastPathComponent
+    if module.hasSuffix("-tool") {
+      module.removeLast("-tool".count)
+    }
+    flags.append(.loadPluginExecutable(url, module: module))
   }
   return flags
 }
@@ -92,22 +104,16 @@ private func clangFlags(forModuleMap url: URL) -> [SwiftFlag] {
   var flags: [SwiftFlag] = [.moduleMap(url)]
   for line in contents.split(separator: "\n") {
     let line = line.trimmingCharacters(in: .whitespaces)
-    let headerSearchPath: URL?
-    if line.hasPrefix("umbrella header "), let path = quotedPath(in: line) {
-      headerSearchPath = URL(fileURLWithPath: path).deletingLastPathComponent()
-    } else if line.hasPrefix("umbrella "), let path = quotedPath(in: line) {
-      headerSearchPath = URL(fileURLWithPath: path)
-    } else {
-      headerSearchPath = nil
-    }
-    if let headerSearchPath {
-      flags.append(.headerSearchPath(headerSearchPath))
+    if line.hasPrefix("umbrella header "), let path = unquotedPath(in: line) {
+      flags.append(.headerSearchPath(URL(fileURLWithPath: path).deletingLastPathComponent()))
+    } else if line.hasPrefix("umbrella "), let path = unquotedPath(in: line) {
+      flags.append(.headerSearchPath(URL(fileURLWithPath: path)))
     }
   }
   return flags
 }
 
-private func quotedPath(in line: String) -> String? {
+private func unquotedPath(in line: String) -> String? {
   guard
     let start = line.firstIndex(of: "\""),
     let end = line[line.index(after: start)...].firstIndex(of: "\"")
