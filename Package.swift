@@ -15,7 +15,12 @@ let package = Package(
     .library(
       name: "CompilationTesting",
       targets: ["CompilationTesting"]
-    )
+    ),
+    .library(
+      name: "DynamicLibrary",
+      type: .dynamic,
+      targets: ["DynamicLibrary"]
+    ),
   ],
   dependencies: [
     .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", from: "1.19.0"),
@@ -40,8 +45,13 @@ let package = Package(
       dependencies: [
         "CompilationTesting",
         "CLibraryWrapper",
+        "DynamicLibrary",
         "TestMacros",
       ]
+    ),
+    .target(
+      name: "DynamicLibrary",
+      path: "Tests/DynamicLibrary"
     ),
     .target(
       name: "CLibrary",
