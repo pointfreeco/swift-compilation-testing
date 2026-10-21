@@ -52,15 +52,32 @@ private func searchFlags(forBuildDirectory directory: URL) -> [SwiftFlag] {
   flags.append(.frameworkPath(directory.appendingPathComponent("PackageFrameworks")))
   flags.append(.frameworkPath(directory))
   // • C libraries
-  let generatedModuleMaps =
+  let intermediates =
     directory
     .deletingLastPathComponent()
     .deletingLastPathComponent()
     .appendingPathComponent("Intermediates.noindex")
-    .appendingPathComponent("GeneratedModuleMaps")
-  let moduleMaps = (try? fileManager.contentsOfDirectory(atPath: generatedModuleMaps.path)) ?? []
-  for item in moduleMaps.sorted() where item.hasSuffix(".modulemap") {
-    flags += clangFlags(forModuleMap: generatedModuleMaps.appendingPathComponent(item))
+  let generatedModuleMaps: URL?
+  if let dash = directory.lastPathComponent.firstIndex(of: "-"),
+    let suffix = Optional(directory.lastPathComponent[dash...]),
+    let possibleGeneratedModuleMaps = Optional(
+      intermediates.appendingPathComponent("GeneratedModuleMaps\(suffix)")
+    ),
+    fileManager.fileExists(atPath: possibleGeneratedModuleMaps.path)
+  {
+    generatedModuleMaps = possibleGeneratedModuleMaps
+  } else if let possibleGeneratedModuleMaps = Optional(intermediates.appendingPathComponent("GeneratedModuleMaps")),
+    fileManager.fileExists(atPath: possibleGeneratedModuleMaps.path)
+  {
+    generatedModuleMaps = possibleGeneratedModuleMaps
+  } else {
+    generatedModuleMaps = nil
+  }
+  if let generatedModuleMaps {
+    let moduleMaps = (try? fileManager.contentsOfDirectory(atPath: generatedModuleMaps.path)) ?? []
+    for item in moduleMaps.sorted() where item.hasSuffix(".modulemap") {
+      flags += clangFlags(forModuleMap: generatedModuleMaps.appendingPathComponent(item))
+    }
   }
 
   // Legacy build system:
