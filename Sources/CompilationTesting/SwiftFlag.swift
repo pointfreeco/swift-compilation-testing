@@ -89,10 +89,6 @@ public struct SwiftFlag: Sendable, ExpressibleByStringLiteral {
   }
 
   /// Adds a directory to the module import search path, _i.e._ `-I <path>`.
-  ///
-  /// Directories containing the modules of the current test's build are automatically added to
-  /// the search path, so that code compiled by `assertCompilation` can import the modules of
-  /// the package under test.
   public static func importPath(_ url: URL) -> Self {
     Self(arguments: ["-I", url.path])
   }

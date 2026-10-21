@@ -1,52 +1,49 @@
 import Foundation
 
-private final class BundleLocator {}
+var moduleSearchFlags: [SwiftFlag] {
+  get throws {
+    final class BundleLocator {}
 
-let testModuleSearchFlags: [SwiftFlag] = {
-  var directories: [URL] = []
-  func addCandidate(_ url: URL) {
-    let url = url.resolvingSymlinksInPath()
-    guard !directories.contains(where: { $0.path == url.path }) else { return }
-    directories.append(url)
-    if url.lastPathComponent == "PackageFrameworks" {
-      addCandidate(url.deletingLastPathComponent())
+    var directories: [URL] = []
+    func addCandidate(_ url: URL) {
+      let url = url.resolvingSymlinksInPath()
+      guard !directories.contains(where: { $0.path == url.path })
+      else { return }
+      directories.append(url)
+      if url.lastPathComponent == "PackageFrameworks" {
+        addCandidate(url.deletingLastPathComponent())
+      }
     }
-  }
-  #if canImport(ObjectiveC)
-    addCandidate(Bundle(for: BundleLocator.self).bundleURL.deletingLastPathComponent())
-  #endif
-  if let executable = CommandLine.arguments.first {
-    addCandidate(URL(fileURLWithPath: executable).deletingLastPathComponent())
-  }
+    #if canImport(ObjectiveC)
+      addCandidate(Bundle(for: BundleLocator.self).bundleURL.deletingLastPathComponent())
+    #else
+      guard let executable = CommandLine.arguments.first
+      else {
+        struct ExecutableNotFound: Error {}
+        throw ExecutableNotFound()
+      }
+      addCandidate(URL(fileURLWithPath: executable).deletingLastPathComponent())
 
-  return directories.flatMap(searchFlags(forBuildDirectory:))
-}()
+    #endif
+    return directories.flatMap(searchFlags(forBuildDirectory:))
+  }
+}
 
 private func searchFlags(forBuildDirectory directory: URL) -> [SwiftFlag] {
+  print("directory", directory.path())
   let fileManager = FileManager.default
   let contents = (try? fileManager.contentsOfDirectory(atPath: directory.path)) ?? []
   var flags: [SwiftFlag] = []
-  let modules = directory.appendingPathComponent("Modules")
-  if fileManager.fileExists(atPath: modules.path) {
-    flags.append(.importPath(modules))
-  }
-  if contents.contains(where: { $0.hasSuffix(".swiftmodule") }) {
-    flags.append(.importPath(directory))
-  }
-  let packageFrameworks = directory.appendingPathComponent("PackageFrameworks")
-  if fileManager.fileExists(atPath: packageFrameworks.path) {
-    flags.append(.frameworkPath(packageFrameworks))
-  }
-  if contents.contains(where: { $0.hasSuffix(".framework") }) {
-    flags.append(.frameworkPath(directory))
-  }
-  for item in contents.sorted() where item.hasSuffix(".build") {
-    let moduleMap = directory
-      .appendingPathComponent(item)
-      .appendingPathComponent("module.modulemap")
-    flags += clangFlags(forModuleMap: moduleMap)
-  }
-  let generatedModuleMaps = directory
+
+  // Modern build system:
+  // Swift modules
+  flags.append(.importPath(directory))
+  // Dynamic libraries
+  flags.append(.frameworkPath(directory.appendingPathComponent("PackageFrameworks")))
+  flags.append(.frameworkPath(directory))
+  // C libraries
+  let generatedModuleMaps =
+    directory
     .deletingLastPathComponent()
     .deletingLastPathComponent()
     .appendingPathComponent("Intermediates.noindex")
@@ -55,6 +52,21 @@ private func searchFlags(forBuildDirectory directory: URL) -> [SwiftFlag] {
   for item in moduleMaps.sorted() where item.hasSuffix(".modulemap") {
     flags += clangFlags(forModuleMap: generatedModuleMaps.appendingPathComponent(item))
   }
+
+  // Legacy build system:
+  // Swift modules
+  flags.append(.importPath(directory.appendingPathComponent("Modules")))
+  // Dynamic libraries and C libraries
+  for item in contents.sorted() where item.hasSuffix(".build") {
+    let moduleMap =
+      directory
+      .appendingPathComponent(item)
+      .appendingPathComponent("module.modulemap")
+    flags += clangFlags(forModuleMap: moduleMap)
+  }
+
+  // Both build systems:
+  // Macro plugin executables
   for item in contents.sorted() {
     let url = directory.appendingPathComponent(item)
     guard url.pathExtension.isEmpty || url.pathExtension == "exe"
