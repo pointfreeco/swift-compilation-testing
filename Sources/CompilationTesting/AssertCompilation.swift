@@ -1,8 +1,13 @@
 import Foundation
 import InlineSnapshotTesting
 import Subprocess
-import System
 import Testing
+
+#if canImport(System)
+  import System
+#else
+  import SystemPackage
+#endif
 
 /// Asserts that a given piece of Swift source code emits certain diagnostics when compiled.
 ///

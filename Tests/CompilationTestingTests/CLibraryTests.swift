@@ -11,6 +11,15 @@ extension BaseSuite {
         let size = tcl_size(width: 3, height: 4)
         let area: Int32 = tcl_area(size)
         """
+      } diagnostics: {
+        """
+        import CLibrary
+               ˄
+               ╰─ error: no such module 'CLibrary'
+
+        let size = tcl_size(width: 3, height: 4)
+        let area: Int32 = tcl_area(size)
+        """
       }
     }
 
@@ -18,6 +27,15 @@ extension BaseSuite {
       await assertCompilation {
         """
         import CLibraryWrapper
+
+        let size = Size(width: 3, height: 4)
+        let area: Int32 = size.area
+        """
+      } diagnostics: {
+        """
+        import CLibraryWrapper
+               ˄
+               ╰─ error: missing required module 'CLibrary'
 
         let size = Size(width: 3, height: 4)
         let area: Int32 = size.area
@@ -51,6 +69,15 @@ extension BaseSuite {
       await assertCompilation {
         """
         import CLibraryWrapper
+
+        let size = Size(width: 3, height: 4)
+        let width: Int32 = size.rawValue.width
+        """
+      } diagnostics: {
+        """
+        import CLibraryWrapper
+               ˄
+               ╰─ error: missing required module 'CLibrary'
 
         let size = Size(width: 3, height: 4)
         let width: Int32 = size.rawValue.width

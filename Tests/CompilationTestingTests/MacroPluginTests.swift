@@ -2,7 +2,12 @@ import CompilationTesting
 import Testing
 
 extension BaseSuite {
-  @Suite(.compilation(imports: ["TestMacros"], record: .failed))
+  @Suite(
+    .compilation(
+      imports: ["TestMacros"],
+      record: .missing
+    )
+  )
   struct MacroPluginTests {
     @Test func `errors emitted by macros`() async {
       await assertCompilation {

@@ -5,7 +5,7 @@ extension BaseSuite {
   @Suite(
     .compilation(
       imports: ["DynamicLibrary"],
-      record: .failed
+      record: .missing
     )
   )
   struct DynamicLibraryTests {
