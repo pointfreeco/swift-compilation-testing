@@ -128,7 +128,6 @@ public func assertCompilation(
     column: column
   )
 }
-// MARK: - Private
 
 private struct CompilerDiagnostic {
   var line: Int
@@ -185,6 +184,8 @@ private func compile(
 
   var diagnostics: [CompilerDiagnostic] = []
   let sourceLines = source.components(separatedBy: "\n")
+  let sourcePath = sourceURL.resolvingSymlinksInPath().path
+  var expansionDiagnostics: [CompilerDiagnostic] = []
   var isReadingFixIt = false
   for outputLine in output.split(separator: "\n", omittingEmptySubsequences: true) {
     let components = outputLine.split(
@@ -218,11 +219,41 @@ private func compile(
       continue
     }
     let message = components[4].trimmingCharacters(in: .whitespaces)
-    guard !(severity == "note" && message.contains("in expansion of macro")) else { continue }
-    diagnostics.append(
-      CompilerDiagnostic(line: line, column: column, severity: severity, message: message)
-    )
     isReadingFixIt = false
+    let isInSource =
+      URL(fileURLWithPath: String(components[0])).resolvingSymlinksInPath().path == sourcePath
+    let diagnostic = CompilerDiagnostic(
+      line: line, column: column, severity: severity, message: message
+    )
+    if severity == "note", message.contains("in expansion of macro") {
+      if isInSource {
+        for var expansionDiagnostic in expansionDiagnostics {
+          expansionDiagnostic.line = line
+          expansionDiagnostic.column = column
+          diagnostics.append(expansionDiagnostic)
+        }
+        expansionDiagnostics.removeAll()
+      }
+    } else if isInSource {
+      diagnostics.append(diagnostic)
+    } else if severity == "note" {
+      if !expansionDiagnostics.isEmpty {
+        expansionDiagnostics.append(diagnostic)
+      } else if let last = diagnostics.last {
+        diagnostics.append(
+          CompilerDiagnostic(
+            line: last.line, column: last.column, severity: severity, message: message
+          )
+        )
+      }
+    } else {
+      expansionDiagnostics.append(diagnostic)
+    }
+  }
+  for var expansionDiagnostic in expansionDiagnostics {
+    expansionDiagnostic.line = 1
+    expansionDiagnostic.column = 1
+    diagnostics.append(expansionDiagnostic)
   }
   guard !diagnostics.isEmpty || result.terminationStatus.isSuccess
   else {

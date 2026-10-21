@@ -49,14 +49,13 @@ extension BaseSuite {
       } diagnostics: {
         """
         import TestMacros
-                        ˄
-                        ╰─ note: where 'Self' = 'NonEquatable'
 
         struct NonEquatable {}
-                              ˄
-                              ╰─ error: referencing operator function '==' on 'Equatable' requires that 'NonEquatable' conform to 'Equatable'
 
         @InvalidDeriveEquatable
+        ˄
+        ╰─ error: referencing operator function '==' on 'Equatable' requires that 'NonEquatable' conform to 'Equatable'
+        ╰─ note: where 'Self' = 'NonEquatable'
         struct User {
           var name: String
           var avatar: NonEquatable
