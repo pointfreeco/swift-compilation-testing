@@ -19,6 +19,7 @@ var moduleSearchFlags: [SwiftFlag] {
       guard !directories.contains(where: { $0.path == url.path })
       else { return }
       directories.append(url)
+      // TODO: figure out what causes this one
       if url.lastPathComponent == "PackageFrameworks" {
         addCandidate(url.deletingLastPathComponent())
       }
@@ -132,8 +133,7 @@ private func clangFlags(forModuleMap url: URL) -> [SwiftFlag] {
 
 private func unquotedPath(in line: String) -> String? {
   guard
-    let start = line.firstIndex(of: "\""),
-    let end = line[line.index(after: start)...].firstIndex(of: "\"")
+    let start = line.firstIndex(of: "\"")
   else { return nil }
-  return String(line[line.index(after: start)..<end])
+  return String(line[line.index(after: start)...line.index(before: line.endIndex)])
 }
