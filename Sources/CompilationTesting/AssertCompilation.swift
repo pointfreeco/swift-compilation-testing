@@ -218,12 +218,24 @@ private func compile(
       }
       continue
     }
+    let file = String(components[0])
+    guard
+      file.hasSuffix("Source.swift")
+        || file.hasSuffix("main.swift")
+        || file.contains("/swift-generated-sources/@__swiftmacro")
+    else {
+      continue
+    }
+    // TODO: Multiline messages are not currently supported.
     let message = components[4].trimmingCharacters(in: .whitespaces)
     isReadingFixIt = false
     let isInSource =
       URL(fileURLWithPath: String(components[0])).resolvingSymlinksInPath().path == sourcePath
     let diagnostic = CompilerDiagnostic(
-      line: line, column: column, severity: severity, message: message
+      line: line,
+      column: column,
+      severity: severity,
+      message: message
     )
     if severity == "note", message.contains("in expansion of macro") {
       if isInSource {
@@ -242,7 +254,10 @@ private func compile(
       } else if let last = diagnostics.last {
         diagnostics.append(
           CompilerDiagnostic(
-            line: last.line, column: last.column, severity: severity, message: message
+            line: last.line,
+            column: last.column,
+            severity: severity,
+            message: message
           )
         )
       }

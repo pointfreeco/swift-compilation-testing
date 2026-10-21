@@ -41,7 +41,9 @@ public struct EquatableCheckFailMacro: PeerMacro {
       Diagnostic(
         node: Syntax(declaration),
         message: MacroExpansionErrorMessage(
-          "'\(type ?? "Type")' does not conform to 'Equatable'"
+          """
+          '\(type ?? "Type")' does not conform to 'Equatable'
+          """
         )
       )
     )
