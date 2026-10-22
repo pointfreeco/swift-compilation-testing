@@ -37,6 +37,8 @@ extension BaseSuite {
           static var shared = Counter()
         }
         """
+      } diagnostics: {
+        ""
       }
     }
 
@@ -47,6 +49,8 @@ extension BaseSuite {
         var count = 0
         count += 1
         """
+      } diagnostics: {
+        ""
       }
     }
 
@@ -56,6 +60,8 @@ extension BaseSuite {
         """
         func use(_: URL?) {}
         """
+      } diagnostics: {
+        ""
       }
     }
 

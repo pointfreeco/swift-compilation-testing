@@ -77,6 +77,8 @@ extension BaseSuite {
         let x = 1
         let y = x + 1
         """
+      } diagnostics: {
+        ""
       }
     }
 
@@ -106,6 +108,8 @@ extension BaseSuite {
         var count = 0
         count += 1
         """
+      } diagnostics: {
+        ""
       }
     }
 
@@ -115,6 +119,8 @@ extension BaseSuite {
         class Counter {}
         enum Sharing { static var counter = Counter() }
         """
+      } diagnostics: {
+        ""
       }
     }
 
@@ -153,6 +159,8 @@ extension BaseSuite {
           send(Model())
         }
         """
+      } diagnostics: {
+        ""
       }
     }
 
@@ -254,6 +262,8 @@ extension BaseSuite {
 
         @Constant let count = 0
         """
+      } diagnostics: {
+        ""
       }
     }
 
@@ -385,6 +395,8 @@ extension BaseSuite {
           var count = 0
           count += 1
           """
+        } diagnostics: {
+          ""
         }
       }
     }
@@ -425,6 +437,8 @@ extension BaseSuite {
     @Test func `experimental feature flag`() async {
       await assertCompilation(flags: [.enableExperimentalFeature("MoveOnlyClasses")]) {
         "class Value: ~Copyable {}"
+      } diagnostics: {
+        ""
       }
     }
 

@@ -93,19 +93,17 @@ public func assertCompilation(
     imports.isEmpty
     ? code
     : imports.map { "import \($0)" }.joined(separator: "\n") + "\n\n" + code
-  let actual: String?
+  let actual: String
   do {
     let diagnostics = try await compile(
       source,
       mode: mode,
       flags: flags
     )
-    actual = diagnostics.isEmpty ? nil : render(diagnostics: diagnostics, in: source)
+    actual = diagnostics.isEmpty ? "" : render(diagnostics: diagnostics, in: source)
   } catch {
     actual = "Failed to compile: \(error)"
   }
-  guard actual != nil || expected != nil
-  else { return }
   assertInlineSnapshot(
     of: actual,
     as: .lines,

@@ -4,8 +4,7 @@
 [![CI](https://github.com/pointfreeco/swift-compilation-testing/workflows/CI/badge.svg)](https://github.com/pointfreeco/swift-compilation-testing/actions?query=workflow%3ACI)
 [![Slack](https://img.shields.io/badge/slack-chat-informational.svg?label=Slack&logo=slack)](https://www.pointfree.co/slack-invite)
 
-Unit test the Swift compiler's diagnostics on a snippet of Swift code. Assert that the code
-compiles cleanly, or that it produces exactly the errors, warnings, and notes you expect.
+Assert that your Swift code compiles cleanly or that it emits the errors and warnings you expect.
 
 ## Motivation
 
