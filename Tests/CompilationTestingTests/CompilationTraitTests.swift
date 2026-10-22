@@ -97,5 +97,20 @@ extension BaseSuite {
         """
       }
     }
+
+    @Test(.compilation(imports: ["Foundation"]))
+    func `automatic imports accumulate`() async {
+      await withCompilationTesting(imports: ["Synchronization"]) {
+        await assertCompilation(imports: ["Observation"]) {
+          """
+          @Observable class Model {
+            let date = Mutex(Date())
+          }
+          """
+        } diagnostics: {
+          ""
+        }
+      }
+    }
   }
 }
