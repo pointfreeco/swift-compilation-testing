@@ -22,7 +22,6 @@ var moduleSearchFlags: [SwiftFlag] {
       guard !directories.contains(where: { $0.path == url.path })
       else { return }
       directories.append(url)
-      // TODO: figure out what causes this one
       if url.lastPathComponent == "PackageFrameworks" {
         addCandidate(url.deletingLastPathComponent())
       }

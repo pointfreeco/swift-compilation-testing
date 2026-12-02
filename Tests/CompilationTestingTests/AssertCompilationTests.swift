@@ -360,5 +360,54 @@ extension BaseSuite {
         """
       }
     }
+
+    @Test func `diagnostics outside of the source`() async {
+      await assertCompilation(mode: .main) {
+        """
+        #sourceLocation(file: "Other.swift", line: 1)
+        @available(*, unavailable, renamed: "newAPI")
+        func oldAPI() {}
+        oldAPI()
+        #sourceLocation()
+        """
+      } diagnostics: {
+        """
+        Failed to compile: 'swiftc' terminated with status exited(1): …
+
+        Other.swift:3:1: error: 'oldAPI()' has been renamed to 'newAPI'
+        oldAPI()
+        ^~~~~~
+        newAPI
+        Other.swift:2:6: note: 'oldAPI()' has been explicitly marked unavailable here
+        func oldAPI() {}
+             ^
+
+        """
+      }
+    }
+
+    @Test func `fix-its outside of the source`() async {
+      await assertCompilation(mode: .main) {
+        """
+        #warning("In source")
+        #sourceLocation(file: "Other.swift", line: 1)
+        @available(*, unavailable, renamed: "newAPI")
+        func oldAPI() {}
+        oldAPI()
+        #sourceLocation()
+        """
+      } diagnostics: {
+        """
+        #warning("In source")
+                 ˄
+                 ╰─ warning: In source
+        #sourceLocation(file: "Other.swift", line: 1)
+        @available(*, unavailable, renamed: "newAPI")
+        func oldAPI() {}
+        oldAPI()
+        #sourceLocation()
+        """
+      }
+    }
   }
 }

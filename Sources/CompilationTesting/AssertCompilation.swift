@@ -185,6 +185,7 @@ private func compile(
   let sourcePath = sourceURL.resolvingSymlinksInPath().path
   var expansionDiagnostics: [CompilerDiagnostic] = []
   var isReadingFixIt = false
+  var isDiagnosticRecorded = false
   for outputLine in output.split(separator: "\n", omittingEmptySubsequences: true) {
     let components = outputLine.split(
       separator: ":",
@@ -206,7 +207,7 @@ private func compile(
       if line.trimmingCharacters(in: .whitespaces).isEmpty {
         isReadingFixIt = false
       } else if line.contains("^") || line.contains("~") {
-        isReadingFixIt = true
+        isReadingFixIt = isDiagnosticRecorded
       } else if isReadingFixIt,
         line != sourceLine,
         !sourceLines.contains(line.trimmingCharacters(in: .whitespaces))
@@ -216,6 +217,8 @@ private func compile(
       }
       continue
     }
+    isReadingFixIt = false
+    isDiagnosticRecorded = false
     let file = String(components[0])
     guard
       file.hasSuffix("Source.swift")
@@ -226,7 +229,7 @@ private func compile(
     }
     // TODO: Multiline messages are not currently supported.
     let message = components[4].trimmingCharacters(in: .whitespaces)
-    isReadingFixIt = false
+    let recordedCount = diagnostics.count
     let isInSource =
       URL(fileURLWithPath: String(components[0])).resolvingSymlinksInPath().path == sourcePath
     let diagnostic = CompilerDiagnostic(
@@ -262,6 +265,7 @@ private func compile(
     } else {
       expansionDiagnostics.append(diagnostic)
     }
+    isDiagnosticRecorded = diagnostics.count > recordedCount
   }
   for var expansionDiagnostic in expansionDiagnostics {
     expansionDiagnostic.line = 1
