@@ -87,7 +87,7 @@ extension BaseSuite {
           var name: String
           var avatar: NonEquatable
           ˄
-          ╰─ error: 'NonEquatable' does not conform to 'Equatable'
+          ╰─ error: 'NonEquatable' does not conform to 'Equatable' (from macro 'EquatableCheck')
         }
         """
       }
