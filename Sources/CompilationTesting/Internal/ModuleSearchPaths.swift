@@ -10,7 +10,10 @@ var moduleSearchFlags: [SwiftFlag] {
       flags.append(.importPath(URL(fileURLWithPath: String(path))))
     }
     for path in environment["DYLD_FRAMEWORK_PATH"]?.split(separator: ":") ?? [] {
-      flags.append(.frameworkPath(URL(fileURLWithPath: String(path))))
+      let url = URL(fileURLWithPath: String(path))
+      guard containsFrameworkModules(url)
+      else { continue }
+      flags.append(.frameworkPath(url))
     }
 
     var directories: [URL] = []
@@ -112,6 +115,17 @@ private func searchFlags(forBuildDirectory directory: URL) -> [SwiftFlag] {
     flags.append(.loadPluginExecutable(url, module: module))
   }
   return flags
+}
+
+private func containsFrameworkModules(_ directory: URL) -> Bool {
+  let fileManager = FileManager.default
+  let contents = (try? fileManager.contentsOfDirectory(atPath: directory.path)) ?? []
+  return contents.contains { item in
+    item.hasSuffix(".framework")
+      && fileManager.fileExists(
+        atPath: directory.appendingPathComponent(item).appendingPathComponent("Modules").path
+      )
+  }
 }
 
 private func clangFlags(forModuleMap url: URL) -> [SwiftFlag] {
