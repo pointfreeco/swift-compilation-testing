@@ -145,7 +145,7 @@ private func compile(
   flags: [SwiftFlag]
 ) async throws -> [CompilerDiagnostic] {
   let mode = mode ?? CompilationTesting.config.mode
-  let flags = (try moduleSearchFlags + CompilationTesting.config.flags + flags)
+  let flags = (try moduleSearchFlags.get() + CompilationTesting.config.flags + flags)
     .flatMap(\.arguments)
   let temporaryDirectory = URL(fileURLWithPath: NSTemporaryDirectory())
     .appendingPathComponent("swift-compilation-testing")

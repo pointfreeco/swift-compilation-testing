@@ -22,7 +22,7 @@ _and_ CompilationTesting:
 ```
 
 Once the test target builds that dependency, CompilationTesting discovers its module search path
-automatically, including C modules and macro plugins.
+automatically, including C modules, system libraries, and macro plugins.
 
 For example, a test can assert against an unavailable API in MyLibrary like so:
 

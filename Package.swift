@@ -45,7 +45,9 @@ let package = Package(
       dependencies: [
         "CompilationTesting",
         "CLibraryWrapper",
+        "CustomModuleMapLibrary",
         "DynamicLibrary",
+        "SystemLibraryWrapper",
         "TestMacros",
       ]
     ),
@@ -61,6 +63,19 @@ let package = Package(
       name: "CLibraryWrapper",
       dependencies: ["CLibrary"],
       path: "Tests/CLibraryWrapper"
+    ),
+    .target(
+      name: "CustomModuleMapLibrary",
+      path: "Tests/CustomModuleMapLibrary"
+    ),
+    .systemLibrary(
+      name: "SystemLibrary",
+      path: "Tests/SystemLibrary"
+    ),
+    .target(
+      name: "SystemLibraryWrapper",
+      dependencies: ["SystemLibrary"],
+      path: "Tests/SystemLibraryWrapper"
     ),
     .target(
       name: "TestMacros",
