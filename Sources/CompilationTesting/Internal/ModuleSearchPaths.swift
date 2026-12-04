@@ -54,27 +54,15 @@ private func searchFlags(forBuildDirectory directory: URL) -> [SwiftFlag] {
   flags.append(.frameworkPath(directory.appendingPathComponent("PackageFrameworks")))
   flags.append(.frameworkPath(directory))
   // • C libraries
-  let intermediates =
-    directory
-    .deletingLastPathComponent()
-    .deletingLastPathComponent()
-    .appendingPathComponent("Intermediates.noindex")
-  let generatedModuleMaps: URL?
-  if let dash = directory.lastPathComponent.firstIndex(of: "-"),
-    let suffix = Optional(directory.lastPathComponent[dash...]),
-    let possibleGeneratedModuleMaps = Optional(
-      intermediates.appendingPathComponent("GeneratedModuleMaps\(suffix)")
-    ),
-    fileManager.fileExists(atPath: possibleGeneratedModuleMaps.path)
-  {
-    generatedModuleMaps = possibleGeneratedModuleMaps
-  } else if let possibleGeneratedModuleMaps = Optional(intermediates.appendingPathComponent("GeneratedModuleMaps")),
-    fileManager.fileExists(atPath: possibleGeneratedModuleMaps.path)
-  {
-    generatedModuleMaps = possibleGeneratedModuleMaps
-  } else {
-    generatedModuleMaps = nil
+  let buildRoot = directory.deletingLastPathComponent().deletingLastPathComponent()
+  let intermediates = buildRoot.appendingPathComponent("Intermediates.noindex")
+  let suffix = directory.lastPathComponent.firstIndex(of: "-").map {
+    directory.lastPathComponent[$0...]
   }
+  let generatedModuleMaps = [suffix.map { "GeneratedModuleMaps\($0)" }, "GeneratedModuleMaps"]
+    .compactMap { $0 }
+    .map { intermediates.appendingPathComponent($0) }
+    .first { fileManager.fileExists(atPath: $0.path) }
   if let generatedModuleMaps {
     let items = (try? fileManager.contentsOfDirectory(atPath: generatedModuleMaps.path)) ?? []
     for item in items.sorted() where item.hasSuffix(".modulemap") {
@@ -116,11 +104,7 @@ private func searchFlags(forBuildDirectory directory: URL) -> [SwiftFlag] {
     flags += moduleMaps.flags(for: moduleMap)
   }
   // • System libraries, and C libraries with custom module maps
-  let manifest =
-    directory
-    .deletingLastPathComponent()
-    .deletingLastPathComponent()
-    .appendingPathComponent("\(directory.lastPathComponent).yaml")
+  let manifest = buildRoot.appendingPathComponent("\(directory.lastPathComponent).yaml")
   for moduleMap in recordedModuleMaps(in: manifest) {
     flags += moduleMaps.flags(for: moduleMap)
   }
@@ -158,23 +142,17 @@ private func containsFrameworkModules(_ directory: URL) -> Bool {
 }
 
 private func recordedModuleMaps(in url: URL) -> [URL] {
-  guard let data = try? Data(contentsOf: url, options: .mappedIfSafe)
+  guard let contents = try? String(contentsOf: url, encoding: .utf8)
   else { return [] }
-  let flag = Data("-fmodule-map-file=".utf8)
   var paths: [String] = []
-  var index = data.startIndex
-  while let match = data.range(of: flag, in: index..<data.endIndex) {
-    index = match.upperBound
-    while index < data.endIndex, ![UInt8(ascii: "\""), UInt8(ascii: "\n")].contains(data[index]) {
-      index += data[index] == UInt8(ascii: "\\") ? 2 : 1
+  for argument in contents.components(separatedBy: "-fmodule-map-file=").dropFirst() {
+    var isEscaped = false
+    let literal = argument.prefix { character in
+      defer { isEscaped = !isEscaped && character == "\\" }
+      return isEscaped || (character != "\"" && !character.isNewline)
     }
-    index = min(index, data.endIndex)
-    var json = Data("[\"".utf8)
-    json.append(data[match.upperBound..<index])
-    json.append(Data("\"]".utf8))
     guard
-      let path = (try? JSONDecoder().decode([String].self, from: json))?.first,
-      !path.contains("$("),
+      let path = try? JSONDecoder().decode(String.self, from: Data("\"\(literal)\"".utf8)),
       !paths.contains(path),
       FileManager.default.fileExists(atPath: path)
     else { continue }
