@@ -157,6 +157,12 @@ private func compile(
   defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
   let sourceURL = temporaryDirectory.appendingPathComponent(mode.fileName)
   try source.write(to: sourceURL, atomically: true, encoding: .utf8)
+  #if os(macOS)
+    try? FileManager.default.createSymbolicLink(
+      at: temporaryDirectory.appendingPathComponent("default.profraw"),
+      withDestinationURL: URL(fileURLWithPath: "/dev/null")
+    )
+  #endif
 
   let arguments =
     flags + mode.flags + [
