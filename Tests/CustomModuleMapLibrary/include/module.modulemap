@@ -1,0 +1,4 @@
+module CustomModuleMapLibrary {
+  header "Point.h"
+  export *
+}

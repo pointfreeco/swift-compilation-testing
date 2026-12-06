@@ -1,0 +1,4 @@
+module SystemLibrary [system] {
+  header "shim.h"
+  export *
+}
