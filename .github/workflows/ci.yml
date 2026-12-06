@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   macos:
-    name: macOS
+    name: SwiftPM
     strategy:
       fail-fast: false
       matrix:
