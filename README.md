@@ -48,10 +48,8 @@ test source, at the call site:
     """
     let y = x + "!"
               ˄
-              ╰─ error: binary operator '+' cannot be applied to operands of 
-              type 'Int' and 'String'
-              ╰─ note: overloads for '+' exist with these partially matching 
-              parameter lists: (Int, Int), (String, String)
+              ╰─ error: binary operator '+' cannot be applied to operands of type 'Int' and 'String'
+              ╰─ note: overloads for '+' exist with these partially matching parameter lists: (Int, Int), (String, String)
     """
   }
 }
@@ -81,8 +79,7 @@ can be used:
     }
     let _ = Reminder.where { $0.id == 1 }
                                    ˄
-                                   ╰─ error: '==' is unavailable: Use 'eq' 
-                                   (or 'is') instead.
+                                   ╰─ error: '==' is unavailable: Use 'eq' (or 'is') instead.
     """
   }
 }
