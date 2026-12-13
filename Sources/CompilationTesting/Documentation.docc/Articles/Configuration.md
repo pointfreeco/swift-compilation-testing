@@ -15,7 +15,7 @@ await assertCompilation(mode: …, imports: …, flags: …, record: …) {
 }
 ```
 
-To configure an entire `@Test` or `@Suite`, use the   [`.compilation`](<doc:Testing/Trait/compilation(mode:imports:flags:record:)>) test trait:
+To configure an entire `@Test` or `@Suite`, use the   [`.compilation`](<doc:Testing/Trait/compilation(mode:imports:flags:target:toolchain:record:)>) test trait:
 
 ```swift
 @Suite(

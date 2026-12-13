@@ -145,8 +145,11 @@ private func compile(
   flags: [SwiftFlag]
 ) async throws -> [CompilerDiagnostic] {
   let mode = mode ?? CompilationTesting.config.mode
-  let flags = (try moduleSearchFlags.get() + CompilationTesting.config.flags + flags)
+  var flags = (try moduleSearchFlags.get() + CompilationTesting.config.flags + flags)
     .flatMap(\.arguments)
+  if let target = CompilationTesting.config.target {
+    flags += try await target.flags()
+  }
   let temporaryDirectory = URL(fileURLWithPath: NSTemporaryDirectory())
     .appendingPathComponent("swift-compilation-testing")
     .appendingPathComponent(UUID().uuidString)
@@ -172,10 +175,7 @@ private func compile(
       sourceURL.path,
     ]
 
-  let executable =
-    ProcessInfo.processInfo.environment["SWIFT_EXEC"]
-    .map { Subprocess.Executable.path(FilePath($0)) }
-    ?? .name("swiftc")
+  let executable = CompilationTesting.config.toolchain.executable
 
   let result = try await Subprocess.run(
     executable,

@@ -123,6 +123,13 @@ public struct SwiftFlag: Sendable, ExpressibleByStringLiteral {
     Self(arguments: ["-load-plugin-executable", "\(url.path)#\(module)"])
   }
 
+  /// Compiles with an optimization level, _e.g._ `-O`.
+  ///
+  /// Matters most for outputs other than diagnostics, such as SIL, assembly, and binary sizes.
+  public static func optimize(_ level: OptimizationLevel) -> Self {
+    Self(arguments: [level.rawValue])
+  }
+
   /// Escalates all warnings to errors, _i.e._ `-warnings-as-errors`.
   public static let warningsAsErrors = Self(arguments: ["-warnings-as-errors"])
 
@@ -148,6 +155,18 @@ public struct SwiftFlag: Sendable, ExpressibleByStringLiteral {
     public static var v4_2: Self { Self("4.2") }
     public static var v5: Self { Self("5") }
     public static var v6: Self { Self("6") }
+  }
+
+  /// An optimization level: `-Onone`, `-O`, `-Osize`, or `-Ounchecked`.
+  public struct OptimizationLevel: Sendable {
+    public var rawValue: String
+    public init(_ rawValue: String) {
+      self.rawValue = rawValue
+    }
+    public static var none: Self { Self("-Onone") }
+    public static var speed: Self { Self("-O") }
+    public static var size: Self { Self("-Osize") }
+    public static var unchecked: Self { Self("-Ounchecked") }
   }
 
   /// A strict concurrency checking level, as passed to `-strict-concurrency`.

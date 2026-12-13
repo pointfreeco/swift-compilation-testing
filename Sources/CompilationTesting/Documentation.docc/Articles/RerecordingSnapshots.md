@@ -15,7 +15,7 @@ await assertCompilation(record: .all) {
 ```
 
 Or apply it to a test or an entire suite with the
-``Testing/Trait/compilation(mode:imports:flags:record:)`` trait:
+``Testing/Trait/compilation(mode:imports:flags:target:toolchain:record:)`` trait:
 
 ```swift
 import CompilationTesting

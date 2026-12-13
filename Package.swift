@@ -45,6 +45,7 @@ let package = Package(
       dependencies: [
         "CompilationTesting",
         "CLibraryWrapper",
+        "CodegenFixtures",
         "CustomModuleMapLibrary",
         "DynamicLibrary",
         "SystemLibraryWrapper",
@@ -58,6 +59,15 @@ let package = Package(
     .target(
       name: "CLibrary",
       path: "Tests/CLibrary"
+    ),
+    .target(
+      name: "CodegenFixtures",
+      path: "Tests/CodegenFixtures"
+    ),
+    .executableTarget(
+      name: "CodegenTool",
+      dependencies: ["CodegenFixtures"],
+      path: "Tests/CodegenTool"
     ),
     .target(
       name: "CLibraryWrapper",
